@@ -24,7 +24,7 @@ Bedanya dengan situs modul Pemrograman Web Dasar (PWEB): modul disusun **per cas
 Satu sesi = satu hasil terlihat, masing-masing kurang dari 3 jam.
 
 1. ~~Scaffold Astro, salin layout/design system/registry dari PWEB.~~ Selesai.
-2. `kmeans.js`: port `referensi/kmeans/lab/kmeans.py` (random + k-means++, simpan state tiap iterasi). Ditambah skrip validasi: dengan centroid awal yang sama, label, centroid, dan inertia harus sama dengan scikit-learn.
+2. ~~`kmeans.js` + validasi scikit-learn.~~ Selesai: `src/lib/kmeans.js`, `src/lib/scaler.js`, 15 test lolos (5 dataset identik dengan scikit-learn 1.9.1).
 3. Scatter 2D + pemutar langkah, dengan dataset bawaan (port generator Mall & Mahasiswa).
 4. Kanvas kuas (Pointer Events, jalan di HP) sebagai sumber data, dengan format data yang sama.
 5. Grafik Elbow + Silhouette.
@@ -43,7 +43,10 @@ src/
   pages/[id]/index.astro  satu halaman per case "available"
   modules/<id>/           content.html (isi, diimpor ?raw) + config.ts (toc, config)
   scripts/                util, theme, nav, progress (disalin dari PWEB, prefix localStorage pdm-)
+  lib/                    algoritma murni tanpa DOM, bisa diuji di Node: kmeans.js, scaler.js
   styles/                 base.css, portal.css (accent teal, lihat docs/design-system.md)
+tests/                    node:test; fixtures/ berisi hasil scikit-learn untuk dibandingkan
+scripts/                  buat_fixture_*.py: pembuat fixture dari scikit-learn (dijalankan lewat uv)
 uji-stlite/               catatan uji cepat stlite; bukan bagian situs
 referensi/kmeans/         kode Streamlit acuan; bukan bagian situs
 ```
@@ -54,7 +57,14 @@ Aturan mengikat:
 - Case `available` wajib punya `src/modules/<id>/content.html` dan `config.ts`; build gagal kalau tidak ada.
 - Case pengayaan berstatus `hidden` sampai ada arahan dosen.
 
-Perintah: `npm run dev` (pengembangan), `npm run build` (hasil di `dist/`), `npm run preview`.
+- Algoritma baru untuk widget ditulis di `src/lib/` tanpa akses DOM, lalu divalidasi terhadap scikit-learn lewat fixture (pola: `scripts/buat_fixture_kmeans.py` + `tests/kmeans.test.mjs`). Validasi memakai centroid/parameter awal yang sama, karena RNG JS (mulberry32) tidak sama dengan numpy.
+- Beda yang disengaja dari scikit-learn: cluster kosong di K-Means dibiarkan di tempat (sklearn memindahkannya ke titik terjauh). Fixture memilih kasus tanpa cluster kosong.
+
+Perintah:
+
+- `npm run dev` (pengembangan), `npm run build` (hasil di `dist/`), `npm run preview`
+- `npm test`: test algoritma (Node bawaan, tanpa dependensi tambahan)
+- `npm run fixture:kmeans`: buat ulang fixture scikit-learn. Butuh `uv`; scikit-learn dipasang di environment sementara, tidak di Python global.
 
 ## 3. Keputusan yang sudah disepakati (dari brief)
 
