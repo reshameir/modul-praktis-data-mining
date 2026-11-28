@@ -1,0 +1,48 @@
+---
+/* Halaman case: /kmeans/, /eda/, dan seterusnya.
+   Satu file ini melayani semua case. Halaman hanya dibuat untuk case
+   berstatus "available" di registry. Isi diambil dari src/modules/<id>/:
+     content.html  isi case (HTML biasa, disisipkan apa adanya)
+     config.ts     daftar isi sidebar (toc) dan konfigurasi klien (config)
+
+   content.html diimpor ?raw karena compiler Astro gagal pada contoh kode
+   yang berisi backtick atau kurung kurawal mentah (pelajaran dari situs PWEB). */
+import ModulLayout from "../../layouts/ModulLayout.astro";
+import { available } from "../../data/registry";
+import type { TocGroup, ModulConfig } from "../../layouts/types";
+
+export function getStaticPaths() {
+  const contents = import.meta.glob<string>("../../modules/*/content.html", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
+  const configs = import.meta.glob<{ toc: TocGroup[]; config?: ModulConfig }>("../../modules/*/config.ts", {
+    eager: true,
+  });
+
+  return available.map((c) => {
+    const content = contents[`../../modules/${c.id}/content.html`];
+    const mod = configs[`../../modules/${c.id}/config.ts`];
+    if (content === undefined || !mod) {
+      throw new Error(
+        `Case "${c.id}" berstatus available, tapi src/modules/${c.id}/content.html atau config.ts tidak ada.`,
+      );
+    }
+    return { params: { id: c.id }, props: { content, toc: mod.toc, config: mod.config } };
+  });
+}
+
+interface Props {
+  content: string;
+  toc: TocGroup[];
+  config?: ModulConfig;
+}
+
+const { id } = Astro.params;
+const { content, toc, config } = Astro.props;
+---
+
+<ModulLayout id={id} toc={toc} config={config}>
+  <Fragment set:html={content} />
+</ModulLayout>

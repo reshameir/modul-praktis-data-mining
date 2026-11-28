@@ -1,0 +1,121 @@
+---
+/* Kerangka halaman case: topbar, sidebar daftar isi, area konten, footer.
+   Isi case masuk lewat <slot />. */
+import BaseLayout from "./BaseLayout.astro";
+import { getCase } from "../data/registry";
+import type { TocGroup, ModulConfig } from "./types";
+
+interface Props {
+  id: string; // id case di registry, mis. "kmeans"
+  toc: TocGroup[];
+  config?: ModulConfig;
+  description?: string;
+}
+
+const { id, toc, config = {}, description } = Astro.props;
+const c = getCase(id);
+const hasSteps = c.steps > 0;
+// Tanda kurung sudut buka ditulis sebagai escape Unicode, supaya HTML di dalam
+// konfigurasi tidak memotong elemen script di bawah.
+const clientConfig = JSON.stringify({ id, ...config }).replace(/</g, "\\u003c");
+---
+
+<BaseLayout title={`${c.title} · Penambangan Data`} description={description ?? c.desc ?? ""}>
+  <header class="topbar">
+    <button
+      class="icon-btn menu-btn"
+      id="menu-btn"
+      type="button"
+      aria-label="Buka daftar isi"
+      aria-expanded="false"
+      aria-controls="sidebar"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M4 7h16M4 12h16M4 17h16"></path>
+      </svg>
+    </button>
+    <a class="brand" href="/" title="Ke daftar semua case">
+      <span class="brand-mark">{c.short}</span>
+      <span class="brand-text">{c.title}<small>Penambangan Data</small></span>
+    </a>
+    <div class="topbar-right">
+      {hasSteps && <span class="progress-label">0/{c.steps} langkah</span>}
+      <button class="icon-btn" id="theme-btn" type="button" aria-label="Ganti tema terang/gelap">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
+        </svg>
+      </button>
+    </div>
+    {
+      hasSteps && (
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" />
+        </div>
+      )
+    }
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" id="sidebar" aria-label="Daftar isi">
+      <div class="toc">
+        <a class="toc-back" href="/">← Semua case</a>
+        {
+          toc.map((group) => (
+            <div class="toc-group">
+              <div class="toc-title">{group.title}</div>
+              {group.items.map((item) => (
+                <>
+                  <a href={item.href}>
+                    <span class="toc-num">
+                      <span>{item.num}</span>
+                    </span>
+                    {item.label}
+                  </a>
+                  {item.subs && (
+                    <div class="toc-subs">
+                      {item.subs.map((sub) => (
+                        <a class="toc-sub" href={sub.href}>
+                          {sub.label}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ))}
+            </div>
+          ))
+        }
+      </div>
+    </nav>
+    <div class="backdrop" aria-hidden="true"></div>
+
+    <main class="content">
+      <slot />
+
+      <footer class="site-footer">
+        <p>Penambangan Data (F12.76504) · Sistem Informasi · Universitas Dian Nuswantoro</p>
+        {
+          hasSteps && (
+            <p>
+              <button type="button" class="done-btn" id="reset-progress">
+                Reset progres di browser ini
+              </button>
+            </p>
+          )
+        }
+      </footer>
+    </main>
+  </div>
+
+  <script type="application/json" id="modul-config" is:inline set:html={clientConfig} />
+  <script>
+    import "../scripts/modul.js";
+  </script>
+</BaseLayout>

@@ -1,0 +1,109 @@
+---
+/* Portal: daftar case dari registry (kecuali yang hidden), dengan progres per case. */
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { visible, available, tagLabel } from "../data/registry";
+import "../styles/portal.css";
+---
+
+<BaseLayout
+  title="Modul Interaktif · Penambangan Data"
+  description="Modul praktikum interaktif Penambangan Data (F12.76504): konsep, visual interaktif, dan panduan praktik per topik."
+>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark">PD</span>
+      <span class="brand-text">Modul Interaktif<small>Penambangan Data</small></span>
+    </a>
+    <div class="topbar-right">
+      <button class="icon-btn" id="theme-btn" type="button" aria-label="Ganti tema terang/gelap">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="portal">
+    <section class="hero">
+      <span class="eyebrow">Penambangan Data · F12.76504</span>
+      <h1>Modul interaktif per topik</h1>
+      <p class="lead">
+        Satu modul untuk tiap topik, lengkap dengan visual yang bisa kamu coba sendiri. Label minggu menunjukkan kapan
+        topik itu dibahas di kelas. Tugas tetap dikerjakan di Jupyter Notebook atau Google Colab.
+      </p>
+      <ul class="meta-row">
+        <li><b>{available.length}</b> dari {visible.length} topik tersedia</li>
+      </ul>
+    </section>
+
+    <ul class="modul-grid">
+      {
+        visible.map((c) => (
+          <li>
+            {c.status === "available" ? (
+              <a class="modul-card" href={c.path} data-modul={c.id} data-steps={c.steps}>
+                <div class="modul-top">
+                  <span class="modul-week">{tagLabel(c)}</span>
+                  <span class="modul-status">Tersedia</span>
+                </div>
+                <h2>{c.title}</h2>
+                {c.desc && <p>{c.desc}</p>}
+                {c.subCpmk && <span class="modul-sub">Sub-CPMK {c.subCpmk}</span>}
+                {c.steps > 0 && (
+                  <div class="modul-progress">
+                    <div class="modul-progress-label">
+                      <span>Progres</span>
+                      <span class="modul-progress-text">0/{c.steps} langkah</span>
+                    </div>
+                    <div class="modul-progress-track" aria-hidden="true">
+                      <div class="modul-progress-fill" />
+                    </div>
+                  </div>
+                )}
+              </a>
+            ) : (
+              <div class="modul-card soon" aria-disabled="true">
+                <div class="modul-top">
+                  <span class="modul-week">{tagLabel(c)}</span>
+                  <span class="modul-status">Segera</span>
+                </div>
+                <h2>{c.title}</h2>
+                {c.subCpmk && <span class="modul-sub">Sub-CPMK {c.subCpmk}</span>}
+              </div>
+            )}
+          </li>
+        ))
+      }
+    </ul>
+
+    <footer class="site-footer">
+      <p>Penambangan Data (F12.76504) · Sistem Informasi · Universitas Dian Nuswantoro</p>
+    </footer>
+  </main>
+
+  <script>
+    import { load } from "../scripts/util.js";
+    import { initTheme } from "../scripts/theme.js";
+
+    initTheme();
+
+    // Progres tiap case dibaca dari localStorage (pdm-<id>-progress).
+    document.querySelectorAll<HTMLElement>("a.modul-card[data-modul]").forEach((card) => {
+      const total = Number(card.dataset.steps) || 0;
+      if (!total) return;
+      const progress = load("pdm-" + card.dataset.modul + "-progress", {});
+      const done = Math.min(Object.values(progress).filter(Boolean).length, total);
+      const text = card.querySelector(".modul-progress-text");
+      const fill = card.querySelector<HTMLElement>(".modul-progress-fill");
+      if (text) text.textContent = done + "/" + total + " langkah";
+      if (fill) fill.style.width = (done / total) * 100 + "%";
+    });
+  </script>
+</BaseLayout>

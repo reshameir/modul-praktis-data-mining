@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.astro/
+.vercel/
+
+# Dokumen internal (RPS) tidak ikut repo
+docs/*.pdf
+
+# Artefak Python dari kode referensi
+__pycache__/
+*.pyc
+
+# Pengaturan lokal Claude Code
+.claude/settings.local.json
+
+# Arsip skill hasil unduhan (sudah di-extract ke .claude/skills/<nama>/)
+.claude/skills/*.skill

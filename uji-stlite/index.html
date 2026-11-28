@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Uji cepat stlite · K-Means Lab</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.12.3/build/stlite.css" />
+  <style>
+    #uji-panel {
+      position: fixed; right: 8px; bottom: 8px; z-index: 99999;
+      font: 12px/1.4 ui-monospace, Consolas, monospace;
+      background: rgba(20, 20, 20, .88); color: #e8e8e8;
+      padding: 8px 10px; border-radius: 6px; max-width: min(360px, 92vw);
+      white-space: pre-wrap;
+    }
+    #uji-panel button { font: inherit; margin-top: 6px; margin-right: 4px; }
+    #uji-panel.min #uji-log { display: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <div id="uji-panel">
+    <div id="uji-log">Memuat…</div>
+    <button id="uji-copy" type="button">Salin hasil</button>
+    <button id="uji-toggle" type="button">Sembunyikan</button>
+  </div>
+
+  <script type="module">
+    // Uji cepat: jalankan K-Means Lab (Streamlit) apa adanya di browser via stlite,
+    // lalu catat waktu muat dan jeda interaksi. Bukan bagian situs final.
+    import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@1.12.3/build/stlite.js";
+
+    const t0 = performance.now();
+    const base = new URL("../referensi/kmeans/", location.href);
+    const pyFiles = [
+      "app.py",
+      "lab/__init__.py", "lab/common.py", "lab/datasets.py", "lab/kmeans.py", "lab/plots.py",
+      "lab/tab_3d.py", "lab/tab_data.py", "lab/tab_eval.py", "lab/tab_multi.py", "lab/tab_steps.py",
+    ];
+    const files = Object.fromEntries(pyFiles.map((p) => [p, { url: new URL(p, base).href }]));
+
+    // ---------------------------------------------------------------- catatan hasil
+    const log = document.getElementById("uji-log");
+    const res = {
+      perangkat: navigator.userAgent,
+      cpu_core: navigator.hardwareConcurrency ?? "?",
+      ram_gb: navigator.deviceMemory ?? "? (hanya Chrome)",
+      layar: `${innerWidth}x${innerHeight} @${devicePixelRatio}x`,
+      koneksi: navigator.connection?.effectiveType ?? "?",
+      muat_sampai_judul_s: null,
+      muat_sampai_tab_s: null,
+      transfer_mb: null,
+      kanvas: "belum dicek",
+      interaksi: [],
+    };
+    const sec = (ms) => +(ms / 1000).toFixed(1);
+    function render() {
+      const lines = [
+        `judul tampil : ${res.muat_sampai_judul_s ?? "…"} s`,
+        `tab siap     : ${res.muat_sampai_tab_s ?? "…"} s`,
+        `transfer*    : ${res.transfer_mb ?? "…"} MB (*tanpa Pyodide, lihat DevTools)`,
+        `kanvas       : ${res.kanvas}`,
+        `core/RAM     : ${res.cpu_core} / ${res.ram_gb}`,
+        `interaksi terakhir (ms):`,
+        ...res.interaksi.slice(-6).map((x) => `  ${x.aksi.slice(0, 22).padEnd(22)} ${x.ms}`),
+      ];
+      log.textContent = lines.join("\n");
+    }
+    function transferMB() {
+      const total = performance.getEntriesByType("resource")
+        .reduce((s, e) => s + (e.transferSize || 0), 0);
+      return +(total / 1048576).toFixed(1);
+    }
+
+    // Tahap muat: judul app muncul, lalu tab Streamlit muncul.
+    // Dicek berkala (bukan MutationObserver) supaya tidak membebani render Streamlit,
+    // dan supaya update panel log tidak memicu dirinya sendiri.
+    const rootEl = document.getElementById("root");
+    const loadTimer = setInterval(() => {
+      let changed = false;
+      if (res.muat_sampai_judul_s === null && rootEl.querySelector("h1")?.textContent.includes("K-Means")) {
+        res.muat_sampai_judul_s = sec(performance.now() - t0); changed = true;
+      }
+      if (res.muat_sampai_tab_s === null && rootEl.querySelector('[role="tablist"]')) {
+        res.muat_sampai_tab_s = sec(performance.now() - t0);
+        res.transfer_mb = transferMB(); changed = true;
+        clearInterval(loadTimer);
+      }
+      if (changed) render();
+    }, 250);
+
+    // Kanvas: komponen pihak ketiga (streamlit-drawable-canvas) bisa gagal di stlite.
+    setInterval(() => {
+      const iframe = rootEl.querySelector('iframe[title*="canvas" i], iframe[src*="drawable"]');
+      const err = [...rootEl.querySelectorAll('[data-testid="stAlert"]')]
+        .some((el) => el.textContent.includes("streamlit-drawable-canvas"));
+      const next = iframe ? "iframe muncul" : err ? "paket gagal dimuat" : res.kanvas;
+      if (next !== res.kanvas) { res.kanvas = next; render(); }
+    }, 1000);
+
+    // Jeda interaksi: dari klik/ubah input sampai DOM diam 600 ms.
+    // Kasar, tapi cukup untuk membedakan "terasa instan" vs "terasa lambat".
+    function measure(aksi) {
+      const start = performance.now();
+      let last = start;
+      const obs = new MutationObserver(() => { last = performance.now(); });
+      obs.observe(rootEl, { childList: true, subtree: true, characterData: true });
+      const timer = setInterval(() => {
+        if (performance.now() - last > 600) {
+          clearInterval(timer); obs.disconnect();
+          if (last > start) { res.interaksi.push({ aksi, ms: Math.round(last - start) }); render(); }
+        }
+      }, 100);
+    }
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("button, [role=tab]");
+      if (btn && !btn.closest("#uji-panel")) measure(btn.textContent.trim() || "klik");
+    }, true);
+    document.addEventListener("change", (e) => {
+      if (!e.target.closest("#uji-panel")) measure(`ubah ${e.target.getAttribute("aria-label") || e.target.type}`);
+    }, true);
+
+    document.getElementById("uji-copy").onclick = async () => {
+      const text = JSON.stringify(res, null, 2);
+      try { await navigator.clipboard.writeText(text); alert("Hasil disalin."); }
+      catch { prompt("Salin manual:", text); }
+    };
+    document.getElementById("uji-toggle").onclick = (e) => {
+      const p = document.getElementById("uji-panel");
+      p.classList.toggle("min");
+      e.target.textContent = p.classList.contains("min") ? "Tampilkan" : "Sembunyikan";
+    };
+    render();
+
+    // ---------------------------------------------------------------- jalankan app
+    mount(
+      {
+        entrypoint: "app.py",
+        files,
+        requirements: ["plotly", "scikit-learn", "streamlit-drawable-canvas"],
+        streamlitConfig: { "client.toolbarMode": "viewer" },
+      },
+      document.getElementById("root"),
+    );
+  </script>
+</body>
+</html>
