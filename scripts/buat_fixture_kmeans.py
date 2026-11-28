@@ -1,10 +1,11 @@
 """Buat fixture validasi K-Means dari scikit-learn.
 
-Hasilnya tests/fixtures/kmeans-sklearn.json, dibaca oleh tests/kmeans.test.mjs.
-Tiap kasus menyimpan data mentah, centroid awal (sebagai indeks baris), dan
-hasil scikit-learn (StandardScaler + KMeans algoritma Lloyd). Test JS lalu
-menjalankan src/lib/kmeans.js dengan centroid awal yang sama dan mencocokkan
-label, centroid, inertia, dan jumlah iterasi.
+Hasilnya tests/fixtures/kmeans-sklearn.json, dibaca oleh tests/kmeans.test.mjs
+dan tests/evaluation.test.mjs. Tiap kasus menyimpan data mentah, centroid awal
+(sebagai indeks baris), dan hasil scikit-learn (StandardScaler + KMeans
+algoritma Lloyd + silhouette). Test JS lalu menjalankan src/lib/ dengan
+centroid awal yang sama dan mencocokkan label, centroid, inertia, jumlah
+iterasi, dan silhouette (skor rata-rata + nilai 20 titik pertama).
 
 Jalankan dari root repo (butuh uv, tidak mengubah Python global):
 
@@ -23,6 +24,7 @@ import numpy as np
 import sklearn
 from sklearn.cluster import KMeans
 from sklearn.datasets import load_iris
+from sklearn.metrics import silhouette_samples, silhouette_score
 from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -79,6 +81,8 @@ def build_case(name, X_raw, scale, k, init_seed):
             "centroids": km.cluster_centers_.tolist(),
             "inertia": float(km.inertia_),
             "nIter": int(km.n_iter_),
+            "silhouette": float(silhouette_score(X, km.labels_)),
+            "silhouetteSamples": silhouette_samples(X, km.labels_)[:20].tolist(),
         },
     }
 
@@ -95,7 +99,7 @@ def main():
     out.write_text(json.dumps(data), encoding="utf-8")
     for c in data["cases"]:
         print(f"{c['name']:<26} n={len(c['X']):<4} K={c['k']}  iterasi={c['expected']['nIter']:<3} "
-              f"inertia={c['expected']['inertia']:.4f}")
+              f"inertia={c['expected']['inertia']:.4f}  silhouette={c['expected']['silhouette']:.4f}")
     print(f"Tersimpan: {out.relative_to(ROOT)}")
 
 

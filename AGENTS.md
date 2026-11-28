@@ -27,7 +27,7 @@ Satu sesi = satu hasil terlihat, masing-masing kurang dari 3 jam.
 2. ~~`kmeans.js` + validasi scikit-learn.~~ Selesai: `src/lib/kmeans.js`, `src/lib/scaler.js`, 15 test lolos (5 dataset identik dengan scikit-learn 1.9.1).
 3. ~~Scatter 2D + pemutar langkah + dataset bawaan.~~ Selesai: widget `kmeans-steps` di `/kmeans/`. Komponen bersama ada di `src/widgets/` (`scatter2d.js`, `step-player.js`). Dataset bawaan di `src/lib/datasets.js`. Plotly memakai bundle `plotly.js-basic-dist-min` (tanpa 3D) yang dimuat lazy.
 4. ~~Kanvas kuas sebagai sumber data.~~ Selesai: `src/widgets/data-canvas.js` (kuas semprot, titik, penghapus, urungkan, contoh acak; Pointer Events + `touch-action: none`; maks 500 titik). Titik disimpan ternormalisasi lalu diubah ke format Dataset lewat `fromCanvasPoints()`. Mode berlabel (untuk klasifikasi) belum dibuat.
-5. Grafik Elbow + Silhouette.
+5. ~~Grafik Elbow + Silhouette.~~ Selesai: `src/lib/evaluation.js` (silhouette identik dengan scikit-learn, `scanK` dengan 10 inisialisasi per K, deteksi siku kneedle seperti Lab). Panel lipat "Cari K optimal" di widget `kmeans-steps` memakai data yang sama, termasuk gambar sendiri. Klik K di grafik mengganti K di pemutar langkah. Grafik garis per K jadi komponen bersama `src/widgets/k-chart.js`.
 6. Isi teks modul + tombol "Open in Colab".
 7. Nanti: 3D, upload CSV, PCA + profiling.
 

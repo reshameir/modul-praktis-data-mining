@@ -7,7 +7,8 @@
      lib/kmeans.js      algoritma + state tiap langkah
      scatter2d.js       grafik
      step-player.js     pemutar langkah
-     data-canvas.js     kanvas gambar titik sendiri */
+     data-canvas.js     kanvas gambar titik sendiri
+     k-chart.js         grafik Elbow & Silhouette (panel "Cari K optimal") */
 import { DATASETS, generate, selectColumns, fromCanvasPoints } from "../lib/datasets.js";
 import { fitScaler } from "../lib/scaler.js";
 import { runKMeans, totalPhases, phaseState } from "../lib/kmeans.js";
@@ -15,6 +16,8 @@ import { esc } from "../scripts/util.js";
 import { loadPlotly, renderClusterScatter, onThemeChange, clusterName, MAX_CLUSTERS } from "./scatter2d.js";
 import { createStepPlayer } from "./step-player.js";
 import { createDataCanvas } from "./data-canvas.js";
+import { renderKChart } from "./k-chart.js";
+import { scanK, elbowK, bestSilhouetteK } from "../lib/evaluation.js";
 
 const DATA_SEED = 42;
 const SIZES = [50, 100, 200, 300];
@@ -27,6 +30,7 @@ const INIT_EXPLAIN = {
     "<b>k-means++</b>: centroid pertama dipilih acak. Centroid berikutnya dipilih dengan peluang sebanding kuadrat jarak ke centroid terdekat, jadi centroid awal cenderung saling berjauhan. Ini bawaan scikit-learn.",
 };
 const STAGE = { init: "Inisialisasi", assign: "Assignment", update: "Update centroid" };
+const SCAN_K_MAX = MAX_CLUSTERS;
 
 const fmt = (v, d = 2) => v.toLocaleString("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d });
 const swatch = (j) => `<span class="viz-swatch" style="--c: var(--series-${(j % MAX_CLUSTERS) + 1})"><i></i>${clusterName(j)}</span>`;
@@ -71,14 +75,27 @@ export async function mount(el) {
     '<div class="viz-plot"></div>' +
     '<p class="viz-hint">Ketuk atau klik sebuah titik untuk melihat perhitungan jaraknya.</p>' +
     '<div class="viz-player-host"></div>' +
-    '<div class="viz-info" aria-live="polite"></div>';
+    '<div class="viz-info" aria-live="polite"></div>' +
+    '<details class="viz-section">' +
+    '<summary>Cari K optimal: Elbow &amp; Silhouette</summary>' +
+    '<div class="viz-section-body">' +
+    '<p class="viz-note">K-Means dijalankan untuk K = 1 sampai ' + SCAN_K_MAX + ' memakai data dan fitur yang sama dengan grafik di atas. Tiap K diulang 10 kali dengan centroid awal berbeda, lalu diambil hasil terbaik. Klik sebuah titik di grafik untuk memakai K itu.</p>' +
+    '<div class="viz-k-grid">' +
+    '<div><h4>Elbow Method (WCSS)</h4><div class="viz-kplot" data-plot="elbow"></div></div>' +
+    '<div><h4>Silhouette Score</h4><div class="viz-kplot" data-plot="sil"></div></div>' +
+    "</div>" +
+    '<div class="viz-k-info" aria-live="polite"></div>' +
+    "</div></details>";
 
   const q = (s) => el.querySelector(s);
   const plotEl = q(".viz-plot");
   const info = q(".viz-info");
   const canvasHost = q(".viz-canvas-host");
   let canvas = null; // dibuat saat sumber "Gambar sendiri" pertama kali dipilih
+  let canvasVersion = 0; // naik setiap gambar berubah, untuk tahu kapan scan K basi
   let model = null;
+  let scan = null; // { key, rows, elbow, sil }
+  const section = q(".viz-section");
 
   const player = createStepPlayer(q(".viz-player-host"), {
     onChange: (p) => {
@@ -114,7 +131,10 @@ export async function mount(el) {
     canvasHost.hidden = !kanvas;
     if (kanvas && !canvas) {
       canvas = createDataCanvas(canvasHost, {
-        onChange: () => compute(),
+        onChange: () => {
+          canvasVersion++;
+          compute();
+        },
         getAxes: () => ({ fx: feat(state.x), fy: feat(state.y) }),
       });
     }
@@ -138,7 +158,73 @@ export async function mount(el) {
     state.selected = raw.length ? Math.min(state.selected, raw.length - 1) : null;
     player.set(model.run ? totalPhases(model.run) : 1, 0);
     draw();
+    if (section.open) updateScan();
   }
+
+  /* ---------------------------------------------------------- Cari K optimal */
+  const scanKey = () =>
+    JSON.stringify([state.source, state.datasetKey, state.n, state.x, state.y, state.scale, state.init, state.source === "kanvas" ? canvasVersion : 0]);
+
+  function updateScan() {
+    const key = scanKey();
+    if (!scan || scan.key !== key) {
+      const n = model.raw.length;
+      if (n < 3) {
+        scan = { key, rows: [] };
+      } else {
+        const X = fitScaler(model.raw, state.scale).transform(model.raw);
+        const rows = scanK(X, SCAN_K_MAX, { init: state.init, seed: 0, nInit: 10 });
+        scan = { key, rows, elbow: elbowK(rows), sil: bestSilhouetteK(rows) };
+      }
+    }
+    drawScan();
+  }
+
+  function drawScan() {
+    const kInfo = q(".viz-k-info");
+    if (!scan.rows.length) {
+      q('[data-plot="elbow"]').innerHTML = "";
+      q('[data-plot="sil"]').innerHTML = "";
+      kInfo.innerHTML = '<p class="viz-empty">Butuh minimal 3 titik untuk membandingkan beberapa K.</p>';
+      return;
+    }
+    const { rows, elbow, sil } = scan;
+    const ks = rows.map((r) => r.k);
+    const pick = (k) => {
+      if (k < 2 || k > MAX_CLUSTERS || k === state.k) return;
+      state.k = k;
+      syncControls();
+      compute();
+    };
+    const height = el.clientWidth < 640 ? 240 : 280;
+    renderKChart(Plotly, q('[data-plot="elbow"]'), { ks, values: rows.map((r) => r.wcss), yLabel: "WCSS", suggestedK: elbow, currentK: state.k, decimals: 2, height }, pick);
+    renderKChart(Plotly, q('[data-plot="sil"]'), { ks, values: rows.map((r) => r.silhouette), yLabel: "Silhouette", suggestedK: sil, currentK: state.k, decimals: 3, height }, pick);
+
+    const verdict =
+      elbow == null || sil == null
+        ? ""
+        : elbow === sil
+          ? `<p><b>Kedua metode sepakat: K = ${sil}.</b></p>`
+          : `<p>Elbow menyarankan <b>K = ${elbow}</b>, Silhouette menyarankan <b>K = ${sil}</b>. Coba keduanya, lalu pilih yang hasil cluster-nya paling mudah dijelaskan.</p>`;
+    const table = rows
+      .map((r) => `<tr${r.k === state.k ? ' class="win"' : ""}><td class="num">${r.k}</td><td class="num">${fmt(r.wcss, 2)}</td><td class="num">${r.silhouette == null ? "–" : fmt(r.silhouette, 3)}</td></tr>`)
+      .join("");
+    kInfo.innerHTML =
+      verdict +
+      "<p><b>WCSS</b> (<i>Within-Cluster Sum of Squares</i>) = total kuadrat jarak titik ke centroid-nya. WCSS selalu turun saat K bertambah, jadi yang dicari adalah titik <b>siku</b>: saat penurunannya mulai melandai." +
+      (elbow != null ? ` Deteksi otomatis: <b>K = ${elbow}</b>.` : "") +
+      "</p>" +
+      "<p><b>Silhouette</b> mengukur seberapa dekat titik dengan cluster-nya sendiri dibanding cluster tetangga terdekat: s(i) = (b(i) − a(i)) / max(a(i), b(i)), dengan a(i) = rata-rata jarak ke anggota cluster sendiri dan b(i) = rata-rata jarak ke anggota cluster tetangga terdekat. Rentangnya −1 sampai 1, makin tinggi makin baik." +
+      (sil != null ? ` Nilai tertinggi di <b>K = ${sil}</b>.` : "") +
+      "</p>" +
+      '<details class="viz-more"><summary>Lihat tabel angka</summary><div class="viz-table-wrap"><table class="viz-table"><thead><tr><th>K</th><th>WCSS</th><th>Silhouette</th></tr></thead><tbody>' +
+      table +
+      "</tbody></table></div></details>";
+  }
+
+  section.addEventListener("toggle", () => {
+    if (section.open) updateScan();
+  });
 
   function draw() {
     const { run, raw, scaler, dataset, fx, fy, kanvas } = model;
@@ -263,6 +349,7 @@ export async function mount(el) {
   onThemeChange(() => {
     draw();
     canvas?.redraw();
+    if (section.open && scan) drawScan();
   });
 
   syncControls();

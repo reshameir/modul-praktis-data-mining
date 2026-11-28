@@ -97,6 +97,8 @@ export function initCentroids(X, k, method, rand) {
                        dipakai untuk validasi terhadap scikit-learn
      maxIter           batas iterasi (bawaan 50)
      tol               berhenti kalau pergeseran centroid terbesar <= tol
+     trace             false = jangan simpan matriks jarak tiap iterasi
+                       (hemat memori saat K-Means dijalankan berkali-kali)
 
    Hasil:
      {
@@ -121,7 +123,7 @@ export function initCentroids(X, k, method, rand) {
    terjauh. Jadi hasil hanya dijamin sama dengan scikit-learn selama tidak
    ada cluster kosong. */
 export function runKMeans(X, k, options = {}) {
-  const { init = "k-means++", seed = 0, initialCentroids, maxIter = 50, tol = 1e-9 } = options;
+  const { init = "k-means++", seed = 0, initialCentroids, maxIter = 50, tol = 1e-9, trace = true } = options;
   const n = X.length;
   if (n === 0) throw new Error("Data kosong.");
   if (!Number.isInteger(k) || k < 1) throw new Error(`K harus bilangan bulat >= 1, dapat ${k}.`);
@@ -187,7 +189,7 @@ export function runKMeans(X, k, options = {}) {
     iterations.push({
       number: it,
       centroidsBefore: C,
-      distances,
+      distances: trace ? distances : null,
       labels,
       counts,
       centroidsAfter: newC,
