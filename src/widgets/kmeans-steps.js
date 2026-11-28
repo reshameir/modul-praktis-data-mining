@@ -1,21 +1,24 @@
-/* Widget K-Means langkah demi langkah (pilot sesi 3).
+/* Widget K-Means langkah demi langkah.
    Dipasang lewat <div data-widget="kmeans-steps"></div> di content.html.
 
    Menyusun komponen bersama:
-     lib/datasets.js    dataset bawaan (format Dataset)
+     lib/datasets.js    dataset bawaan + titik kanvas (format Dataset yang sama)
      lib/scaler.js      standardisasi z-score
      lib/kmeans.js      algoritma + state tiap langkah
      scatter2d.js       grafik
-     step-player.js     pemutar langkah */
-import { DATASETS, generate, selectColumns } from "../lib/datasets.js";
+     step-player.js     pemutar langkah
+     data-canvas.js     kanvas gambar titik sendiri */
+import { DATASETS, generate, selectColumns, fromCanvasPoints } from "../lib/datasets.js";
 import { fitScaler } from "../lib/scaler.js";
 import { runKMeans, totalPhases, phaseState } from "../lib/kmeans.js";
 import { esc } from "../scripts/util.js";
 import { loadPlotly, renderClusterScatter, onThemeChange, clusterName, MAX_CLUSTERS } from "./scatter2d.js";
 import { createStepPlayer } from "./step-player.js";
+import { createDataCanvas } from "./data-canvas.js";
 
 const DATA_SEED = 42;
 const SIZES = [50, 100, 200, 300];
+const SOURCES = { bawaan: "Data bawaan", kanvas: "Gambar sendiri" };
 const INIT_LABEL = { "k-means++": "k-means++", random: "Random" };
 const INIT_EXPLAIN = {
   random:
@@ -23,9 +26,15 @@ const INIT_EXPLAIN = {
   "k-means++":
     "<b>k-means++</b>: centroid pertama dipilih acak. Centroid berikutnya dipilih dengan peluang sebanding kuadrat jarak ke centroid terdekat, jadi centroid awal cenderung saling berjauhan. Ini bawaan scikit-learn.",
 };
+const STAGE = { init: "Inisialisasi", assign: "Assignment", update: "Update centroid" };
 
 const fmt = (v, d = 2) => v.toLocaleString("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d });
 const swatch = (j) => `<span class="viz-swatch" style="--c: var(--series-${(j % MAX_CLUSTERS) + 1})"><i></i>${clusterName(j)}</span>`;
+const field = (label, control, attrs = "") => `<label class="viz-field"${attrs}><span>${label}</span>${control}</label>`;
+const padRange = (f) => {
+  const pad = (f.high - f.low) * 0.03;
+  return [f.low - pad, f.high + pad];
+};
 
 export async function mount(el) {
   el.classList.add("viz");
@@ -33,7 +42,8 @@ export async function mount(el) {
   const Plotly = await loadPlotly();
 
   const state = {
-    datasetKey: "mall",
+    source: "bawaan",
+    datasetKey: "mall", // pada sumber kanvas: tema yang memberi arti sumbu
     n: 200,
     x: DATASETS.mall.default2d[0],
     y: DATASETS.mall.default2d[1],
@@ -47,8 +57,9 @@ export async function mount(el) {
 
   el.innerHTML =
     '<div class="viz-controls">' +
-    field("Dataset", '<select data-k="datasetKey">' + Object.values(DATASETS).map((d) => `<option value="${d.key}">${esc(d.title)}</option>`).join("") + "</select>") +
-    field("Jumlah data", '<select data-k="n">' + SIZES.map((s) => `<option value="${s}">${s}</option>`).join("") + "</select>") +
+    field("Sumber data", '<select data-k="source">' + Object.entries(SOURCES).map(([v, l]) => `<option value="${v}">${l}</option>`).join("") + "</select>") +
+    field('<span data-label="dataset">Dataset</span>', '<select data-k="datasetKey">' + Object.values(DATASETS).map((d) => `<option value="${d.key}">${esc(d.title)}</option>`).join("") + "</select>") +
+    field("Jumlah data", '<select data-k="n">' + SIZES.map((s) => `<option value="${s}">${s}</option>`).join("") + "</select>", ' data-only="bawaan"') +
     field("Sumbu X", '<select data-k="x"></select>') +
     field("Sumbu Y", '<select data-k="y"></select>') +
     field("Jumlah cluster (K)", `<input type="number" data-k="k" min="2" max="${MAX_CLUSTERS}" step="1">`) +
@@ -56,6 +67,7 @@ export async function mount(el) {
     '<label class="viz-field inline"><input type="checkbox" data-k="scale"><span>Standardisasi (z-score)</span></label>' +
     '<div class="viz-field" style="align-self:end"><button type="button" class="viz-btn" data-act="reseed">🎲 Acak ulang centroid awal</button></div>' +
     "</div>" +
+    '<div class="viz-canvas-host" hidden></div>' +
     '<div class="viz-plot"></div>' +
     '<p class="viz-hint">Ketuk atau klik sebuah titik untuk melihat perhitungan jaraknya.</p>' +
     '<div class="viz-player-host"></div>' +
@@ -64,19 +76,24 @@ export async function mount(el) {
   const q = (s) => el.querySelector(s);
   const plotEl = q(".viz-plot");
   const info = q(".viz-info");
+  const canvasHost = q(".viz-canvas-host");
+  let canvas = null; // dibuat saat sumber "Gambar sendiri" pertama kali dipilih
+  let model = null;
+
   const player = createStepPlayer(q(".viz-player-host"), {
     onChange: (p) => {
       state.phase = p;
       draw();
     },
     describe: (p, total) => {
+      if (!model.run) return "Belum ada langkah<small>Data belum cukup</small>";
       const s = phaseState(model.run, p);
       const it = s.iteration == null ? "" : ` · Iterasi ${s.iteration + 1}`;
       return `${STAGE[s.kind]}<small>Langkah ${p}/${total - 1}${it}</small>`;
     },
   });
 
-  let model = null;
+  const feat = (name) => DATASETS[state.datasetKey].features.find((f) => f.name === name);
 
   function syncControls() {
     const ds = DATASETS[state.datasetKey];
@@ -85,32 +102,47 @@ export async function mount(el) {
       names.filter((n) => n !== exclude).map((n) => `<option value="${esc(n)}"${n === sel ? " selected" : ""}>${esc(n)}</option>`).join("");
     q('[data-k="x"]').innerHTML = opts(state.x, state.y);
     q('[data-k="y"]').innerHTML = opts(state.y, state.x);
+    q('[data-k="source"]').value = state.source;
     q('[data-k="datasetKey"]').value = state.datasetKey;
     q('[data-k="n"]').value = String(state.n);
     q('[data-k="k"]').value = String(state.k);
     q('[data-k="init"]').value = state.init;
     q('[data-k="scale"]').checked = state.scale;
+    const kanvas = state.source === "kanvas";
+    q('[data-label="dataset"]').textContent = kanvas ? "Tema sumbu" : "Dataset";
+    el.querySelectorAll("[data-only]").forEach((f) => (f.hidden = f.dataset.only !== state.source));
+    canvasHost.hidden = !kanvas;
+    if (kanvas && !canvas) {
+      canvas = createDataCanvas(canvasHost, {
+        onChange: () => compute(),
+        getAxes: () => ({ fx: feat(state.x), fy: feat(state.y) }),
+      });
+    }
+    canvas?.redraw();
   }
 
-  /* Hitung ulang data + K-Means. Dipanggil saat konfigurasi berubah. */
+  /* Hitung ulang data + K-Means. Dipanggil saat konfigurasi atau gambar berubah. */
   function compute() {
-    const dataset = generate(DATASETS[state.datasetKey], state.n, DATA_SEED);
+    const fx = feat(state.x);
+    const fy = feat(state.y);
+    const kanvas = state.source === "kanvas";
+    const dataset = kanvas ? fromCanvasPoints(canvas.getPoints(), fx, fy) : generate(DATASETS[state.datasetKey], state.n, DATA_SEED);
     const raw = selectColumns(dataset, [state.x, state.y]);
-    const scaler = fitScaler(raw, state.scale);
-    const Xm = scaler.transform(raw);
-    const run = runKMeans(Xm, state.k, { init: state.init, seed: state.initSeed });
-    const fx = dataset.features.find((f) => f.name === state.x);
-    const fy = dataset.features.find((f) => f.name === state.y);
-    model = { dataset, raw, scaler, Xm, run, fx, fy };
+    model = { dataset, raw, fx, fy, kanvas, run: null };
+    if (raw.length >= state.k) {
+      model.scaler = fitScaler(raw, state.scale);
+      model.Xm = model.scaler.transform(raw);
+      model.run = runKMeans(model.Xm, state.k, { init: state.init, seed: state.initSeed });
+    }
     state.phase = 0;
-    state.selected = Math.min(state.selected, raw.length - 1);
-    player.set(totalPhases(run), 0);
+    state.selected = raw.length ? Math.min(state.selected, raw.length - 1) : null;
+    player.set(model.run ? totalPhases(model.run) : 1, 0);
     draw();
   }
 
   function draw() {
-    const { run, raw, scaler, dataset, fx, fy } = model;
-    const s = phaseState(run, state.phase);
+    const { run, raw, scaler, dataset, fx, fy, kanvas } = model;
+    const s = run ? phaseState(run, state.phase) : null;
     const toView = (C) => (C ? scaler.inverse(C) : null);
     renderClusterScatter(
       Plotly,
@@ -119,14 +151,17 @@ export async function mount(el) {
         x: raw.map((r) => r[0]),
         y: raw.map((r) => r[1]),
         ids: dataset.ids,
-        labels: s.labels,
+        labels: s?.labels ?? null,
         k: state.k,
-        centroids: toView(s.centroids),
-        prevCentroids: toView(s.previousCentroids),
-        selected: state.selected,
-        linesToCentroids: s.kind === "assign",
+        centroids: s ? toView(s.centroids) : null,
+        prevCentroids: s ? toView(s.previousCentroids) : null,
+        selected: run ? state.selected : null,
+        linesToCentroids: s?.kind === "assign",
         xLabel: fx.label,
         yLabel: fy.label,
+        // Kanvas: sumbu dikunci ke rentang kanvas supaya posisi titik sama persis.
+        xRange: kanvas ? padRange(fx) : undefined,
+        yRange: kanvas ? padRange(fy) : undefined,
         height: plotEl.clientWidth < 520 ? 340 : 420,
       },
       (i) => {
@@ -134,7 +169,16 @@ export async function mount(el) {
         draw();
       },
     );
-    info.innerHTML = describeInfo(s);
+    info.innerHTML = s ? describeInfo(s) : describeEmpty();
+  }
+
+  function describeEmpty() {
+    const n = model.raw.length;
+    return (
+      "<h4>Data belum cukup</h4>" +
+      `<p>K-Means dengan K = ${state.k} butuh minimal ${state.k} titik. Saat ini ada ${n} titik. ` +
+      "Gambar titik di kanvas dengan <b>Kuas</b> atau <b>Titik</b>, atau tekan <b>Contoh acak</b>.</p>"
+    );
   }
 
   function describeInfo(s) {
@@ -179,7 +223,7 @@ export async function mount(el) {
       .join("");
     let status;
     if (isLast && run.converged) status = `<p><b>Konvergen.</b> Centroid tidak bergeser lagi, jadi K-Means berhenti setelah ${run.iterations.length} iterasi.</p>`;
-    else if (isLast) status = `<p><b>Batas iterasi tercapai</b> sebelum centroid benar-benar diam.</p>`;
+    else if (isLast) status = "<p><b>Batas iterasi tercapai</b> sebelum centroid benar-benar diam.</p>";
     else status = "<p>Centroid masih bergeser, jadi tahap assignment diulang di iterasi berikutnya.</p>";
     const empty = it.emptyClusters.length
       ? `<p class="viz-note">Cluster ${it.emptyClusters.map(clusterName).join(", ")} tidak punya anggota, jadi centroid-nya dibiarkan di tempat.</p>`
@@ -198,10 +242,11 @@ export async function mount(el) {
   el.addEventListener("change", (e) => {
     const key = e.target.dataset.k;
     if (!key) return;
-    if (key === "datasetKey") {
+    if (key === "source") state.source = e.target.value;
+    else if (key === "datasetKey") {
       state.datasetKey = e.target.value;
       [state.x, state.y] = DATASETS[state.datasetKey].default2d;
-      state.k = state.datasetKey === "mall" ? 5 : 4;
+      if (state.source === "bawaan") state.k = state.datasetKey === "mall" ? 5 : 4;
     } else if (key === "n") state.n = Number(e.target.value);
     else if (key === "k") state.k = Math.max(2, Math.min(MAX_CLUSTERS, Math.round(Number(e.target.value)) || 2));
     else if (key === "scale") state.scale = e.target.checked;
@@ -215,14 +260,11 @@ export async function mount(el) {
       compute();
     }
   });
-  onThemeChange(() => draw());
+  onThemeChange(() => {
+    draw();
+    canvas?.redraw();
+  });
 
   syncControls();
   compute();
-}
-
-const STAGE = { init: "Inisialisasi", assign: "Assignment", update: "Update centroid" };
-
-function field(label, control) {
-  return `<label class="viz-field"><span>${label}</span>${control}</label>`;
 }

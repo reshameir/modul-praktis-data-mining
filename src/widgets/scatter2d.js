@@ -56,6 +56,7 @@ const fmtNum = (v, d = 2) => v.toLocaleString("id-ID", { maximumFractionDigits: 
      selected      indeks titik yang disorot atau null
      linesToCentroids  true = garis putus-putus dari titik terpilih ke tiap centroid
      xLabel, yLabel
+     xRange, yRange  [min, max] tetap (opsional), mis. supaya sama dengan kanvas
      height
    Klik titik memanggil onSelect(indeks). */
 export function renderClusterScatter(Plotly, el, model, onSelect) {
@@ -159,7 +160,8 @@ export function renderClusterScatter(Plotly, el, model, onSelect) {
     });
   }
 
-  const axis = (title) => ({
+  const axis = (title, range) => ({
+    ...(range ? { range, autorange: false } : { autorange: true }),
     title: { text: title, font: { size: 12.5, color: t.muted } },
     gridcolor: t.grid,
     linecolor: t.axis,
@@ -176,8 +178,8 @@ export function renderClusterScatter(Plotly, el, model, onSelect) {
     plot_bgcolor: t.surface,
     font: { family: t.font, color: t.ink },
     separators: ",.",
-    xaxis: axis(model.xLabel),
-    yaxis: axis(model.yLabel),
+    xaxis: axis(model.xLabel, model.xRange),
+    yaxis: axis(model.yLabel, model.yRange),
     legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom", font: { size: 12, color: t.muted }, itemclick: false, itemdoubleclick: false },
     hovermode: "closest",
     hoverlabel: { bgcolor: t.surface, bordercolor: t.axis, font: { color: t.ink, family: t.font, size: 12.5 } },

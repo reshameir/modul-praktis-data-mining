@@ -129,6 +129,25 @@ export function generate(spec, n, seed = 42) {
   };
 }
 
+/* Dataset dari titik yang digambar di kanvas.
+   points: [{ u, v }] dengan u, v di [0, 1] (u kiri→kanan, v bawah→atas).
+   fx, fy: fitur yang memberi arti sumbu (rentang low..high dan pembulatan).
+   Titik disimpan ternormalisasi, jadi arti sumbu bisa diganti tanpa menggambar ulang. */
+export function fromCanvasPoints(points, fx, fy) {
+  const toValue = (t, f) => round(f.low + t * (f.high - f.low), f.decimals);
+  return {
+    key: "canvas",
+    title: "Gambar sendiri",
+    entity: "titik",
+    context: `Titik digambar sendiri. Posisi horizontal dibaca sebagai ${fx.name}, posisi vertikal sebagai ${fy.name}.`,
+    features: [fx, fy],
+    default2d: [fx.name, fy.name],
+    ids: points.map((_, i) => "T" + String(i + 1).padStart(3, "0")),
+    rows: points.map((p) => [toValue(p.u, fx), toValue(p.v, fy)]),
+    truth: null,
+  };
+}
+
 /* Ambil kolom tertentu (berdasarkan nama fitur) dari dataset. */
 export function selectColumns(dataset, names) {
   const idx = names.map((name) => {
