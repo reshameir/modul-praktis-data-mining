@@ -1,13 +1,15 @@
 /* Titik masuk untuk halaman case. Dimuat oleh ModulLayout.astro.
-   Blok kode dan widget menyusul (sesi berikutnya). */
+   Blok kode menyusul. */
 import { modulConfig } from "./util.js";
 import { initTheme } from "./theme.js";
 import { initNav } from "./nav.js";
 import { initProgress } from "./progress.js";
+import { initWidgets } from "./widgets.js";
 
 function init() {
   const config = modulConfig();
   initTheme();
+  initWidgets();
   initProgress(config.id);
   initNav();
 }

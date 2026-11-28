@@ -25,7 +25,7 @@ Satu sesi = satu hasil terlihat, masing-masing kurang dari 3 jam.
 
 1. ~~Scaffold Astro, salin layout/design system/registry dari PWEB.~~ Selesai.
 2. ~~`kmeans.js` + validasi scikit-learn.~~ Selesai: `src/lib/kmeans.js`, `src/lib/scaler.js`, 15 test lolos (5 dataset identik dengan scikit-learn 1.9.1).
-3. Scatter 2D + pemutar langkah, dengan dataset bawaan (port generator Mall & Mahasiswa).
+3. ~~Scatter 2D + pemutar langkah + dataset bawaan.~~ Selesai: widget `kmeans-steps` di `/kmeans/`. Komponen bersama ada di `src/widgets/` (`scatter2d.js`, `step-player.js`). Dataset bawaan di `src/lib/datasets.js`. Plotly memakai bundle `plotly.js-basic-dist-min` (tanpa 3D) yang dimuat lazy.
 4. Kanvas kuas (Pointer Events, jalan di HP) sebagai sumber data, dengan format data yang sama.
 5. Grafik Elbow + Silhouette.
 6. Isi teks modul + tombol "Open in Colab".
@@ -43,8 +43,10 @@ src/
   pages/[id]/index.astro  satu halaman per case "available"
   modules/<id>/           content.html (isi, diimpor ?raw) + config.ts (toc, config)
   scripts/                util, theme, nav, progress (disalin dari PWEB, prefix localStorage pdm-)
-  lib/                    algoritma murni tanpa DOM, bisa diuji di Node: kmeans.js, scaler.js
-  styles/                 base.css, portal.css (accent teal, lihat docs/design-system.md)
+  lib/                    algoritma & data murni tanpa DOM, bisa diuji di Node: kmeans.js, scaler.js, datasets.js
+  widgets/                widget interaktif (pakai DOM + Plotly): komponen bersama + widget per case
+  scripts/widgets.js      pemasang widget: <div data-widget="nama"> dimuat lazy saat mendekati layar
+  styles/                 base.css, portal.css, widgets.css (accent teal + palet cluster, lihat docs/design-system.md)
 tests/                    node:test; fixtures/ berisi hasil scikit-learn untuk dibandingkan
 scripts/                  buat_fixture_*.py: pembuat fixture dari scikit-learn (dijalankan lewat uv)
 uji-stlite/               catatan uji cepat stlite; bukan bagian situs
@@ -58,6 +60,8 @@ Aturan mengikat:
 - Case pengayaan berstatus `hidden` sampai ada arahan dosen.
 
 - Algoritma baru untuk widget ditulis di `src/lib/` tanpa akses DOM, lalu divalidasi terhadap scikit-learn lewat fixture (pola: `scripts/buat_fixture_kmeans.py` + `tests/kmeans.test.mjs`). Validasi memakai centroid/parameter awal yang sama, karena RNG JS (mulberry32) tidak sama dengan numpy.
+- Widget baru: tambahkan entri di `LOADERS` (`src/scripts/widgets.js`) dan modul `src/widgets/<nama>.js` yang mengekspor `mount(el)`. Semua sumber data memakai format Dataset di `src/lib/datasets.js`.
+- Identitas cluster tidak boleh dibawa warna saja: palet 8 warna gagal uji semua-pasangan untuk K > 3, jadi simbol marker + legenda + label C1..Ck wajib dipertahankan. K maksimum = 8.
 - Beda yang disengaja dari scikit-learn: cluster kosong di K-Means dibiarkan di tempat (sklearn memindahkannya ke titik terjauh). Fixture memilih kasus tanpa cluster kosong.
 
 Perintah:

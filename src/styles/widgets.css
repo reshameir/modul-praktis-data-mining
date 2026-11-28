@@ -1,0 +1,178 @@
+/* ==========================================================================
+   Widget interaktif (komponen bersama): kerangka, kontrol, pemutar langkah,
+   panel info, dan token warna grafik.
+   ========================================================================== */
+
+/* ---------- Token grafik ----------
+   Palet cluster = palet referensi skill dataviz (urutan tetap, sama dengan
+   Lab Streamlit). Mode gelap memakai langkah gelapnya sendiri, bukan dibalik.
+   Uji semua-pasangan hanya lolos untuk 3 warna pertama, jadi identitas cluster
+   SELALU dibawa juga oleh simbol marker + label C1..Ck (lihat scatter2d.js). */
+.viz {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --viz-surface: var(--surface);
+  --viz-ink: var(--text);
+  --viz-muted: var(--muted);
+  --viz-grid: #ece8df;
+  --viz-axis: #c9c3b6;
+  --viz-unassigned: #9a958c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz {
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+    --viz-grid: #2a2a30;
+    --viz-axis: #45454d;
+    --viz-unassigned: #85818a;
+  }
+}
+:root[data-theme="dark"] .viz {
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --viz-grid: #2a2a30;
+  --viz-axis: #45454d;
+  --viz-unassigned: #85818a;
+}
+
+/* ---------- Kerangka ---------- */
+.viz {
+  margin: 20px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.viz-loading,
+.viz-error {
+  margin: 0;
+  padding: 40px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+.viz-error { color: var(--bad); }
+
+/* ---------- Kontrol ---------- */
+.viz-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px 14px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.viz-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.viz-field > span { font: 600 12px var(--font); color: var(--muted); }
+.viz-field select,
+.viz-field input[type="number"] {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: 500 14px var(--font);
+}
+.viz-field.inline { flex-direction: row; align-items: center; gap: 8px; align-self: end; min-height: 36px; }
+.viz-field.inline input { width: 18px; height: 18px; accent-color: var(--accent); }
+.viz-field.inline > span { font-size: 13.5px; color: var(--text); }
+
+.viz-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: 600 13.5px var(--font);
+  cursor: pointer;
+}
+.viz-btn:hover:not(:disabled) { border-color: var(--accent); }
+.viz-btn:disabled { opacity: .45; cursor: default; }
+.viz-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.viz-btn:focus-visible,
+.viz-field select:focus-visible,
+.viz-field input:focus-visible,
+.viz-player input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Grafik ---------- */
+.viz-plot { width: 100%; min-height: 340px; }
+.viz-hint { margin: 0; padding: 0 16px 10px; font-size: 12.5px; color: var(--muted); }
+
+/* ---------- Pemutar langkah ---------- */
+.viz-player {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+.viz-player-btns { display: flex; gap: 6px; }
+.viz-player-btns:last-child { justify-content: flex-end; }
+.viz-player-mid { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.viz-player-label { font: 600 13px var(--font); text-align: center; color: var(--text); }
+.viz-player-label small { display: block; font: 500 12px var(--mono); color: var(--muted); }
+.viz-player input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+@media (max-width: 560px) {
+  .viz-player { grid-template-columns: 1fr 1fr; }
+  .viz-player-mid { grid-column: 1 / -1; order: -1; }
+  .viz-player-btns:first-child { justify-content: flex-start; }
+  .viz-btn .viz-btn-text { display: none; }
+}
+
+/* ---------- Panel info ---------- */
+.viz-info {
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.viz-info h4 { margin: 0 0 6px; font-size: 15px; }
+.viz-info p { margin: 0 0 10px; }
+.viz-info p:last-child { margin-bottom: 0; }
+.viz-stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.viz-stats li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font: 500 12.5px var(--font);
+  color: var(--muted);
+}
+.viz-stats b { color: var(--text); font-variant-numeric: tabular-nums; }
+.viz-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.viz-table-wrap { overflow-x: auto; }
+.viz-table th,
+.viz-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.viz-table th { font-weight: 600; color: var(--muted); background: var(--surface-2); }
+.viz-table td.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+.viz-table tr.win td { background: var(--accent-soft); font-weight: 600; }
+.viz-swatch { display: inline-flex; align-items: center; gap: 6px; }
+.viz-swatch i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
+.viz-note { font-size: 12.5px; color: var(--muted); }

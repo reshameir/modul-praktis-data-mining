@@ -11,6 +11,7 @@
     "fixture:kmeans": "uv run --no-project --python 3.12 --with scikit-learn --with pandas python scripts/buat_fixture_kmeans.py"
   },
   "dependencies": {
-    "astro": "^7.3.5"
+    "astro": "^7.3.5",
+    "plotly.js-basic-dist-min": "^4.3.1"
   }
 }

@@ -6,6 +6,7 @@ export const toc: TocGroup[] = [
     title: "Mulai",
     items: [
       { href: "#mulai", num: "•", label: "Pengantar" },
+      { href: "#coba", num: "▶", label: "Coba: K-Means langkah demi langkah" },
       { href: "#rencana", num: "•", label: "Yang akan ada di modul ini" },
     ],
   },
