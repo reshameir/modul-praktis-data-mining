@@ -78,7 +78,22 @@ export const MAHASISWA = {
   default2d: ["Jam Belajar", "IPK"],
 };
 
-export const DATASETS = { mall: MALL, mahasiswa: MAHASISWA };
+/* Contoh hitung tangan dari slide kuliah topik 10 (clustering tingkat dasar):
+   7 objek 2D, K = 2, centroid awal tetap C1(3, 4) dan C2(6, 4), tanpa
+   standardisasi. Data tetap (bukan dibangkitkan), jadi rows langsung ditulis. */
+export const SLIDE = {
+  key: "slide",
+  title: "Contoh kelas (M1–M7)",
+  entity: "objek",
+  idPrefix: "M",
+  context: "Contoh dari slide kuliah: 7 objek data 2D dikelompokkan menjadi 2 cluster dengan titik pusat awal C1(3, 4) dan C2(6, 4).",
+  features: [feature("X", "", "Koordinat horizontal objek.", 0, 8, 1), feature("Y", "", "Koordinat vertikal objek.", 0, 7, 1)],
+  rows: [[2, 5.0], [2, 5.5], [5, 3.5], [6.5, 2.2], [7, 3.3], [3.5, 4.8], [4, 4.5]],
+  initialCentroids: [[3, 4], [6, 4]],
+  default2d: ["X", "Y"],
+};
+
+export const DATASETS = { mall: MALL, mahasiswa: MAHASISWA, slide: SLIDE };
 
 /* Normal baku via Box-Muller. */
 function normal(rand) {
@@ -94,8 +109,22 @@ const round = (v, decimals) => {
 
 const clip = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-/* Bangkitkan n baris dari spesifikasi. Deterministik per seed. */
+/* Bangkitkan n baris dari spesifikasi. Deterministik per seed.
+   Spesifikasi dengan data tetap (rows) dikembalikan apa adanya; n dan seed diabaikan. */
 export function generate(spec, n, seed = 42) {
+  if (spec.rows) {
+    return {
+      key: spec.key,
+      title: spec.title,
+      entity: spec.entity,
+      context: spec.context,
+      features: spec.features,
+      default2d: spec.default2d,
+      ids: spec.rows.map((_, i) => spec.idPrefix + (i + 1)),
+      rows: spec.rows.map((r) => r.slice()),
+      truth: null,
+    };
+  }
   const rand = createRng(seed);
   const total = spec.segments.reduce((s, g) => s + g.weight, 0);
   const pickSegment = () => {

@@ -22,12 +22,14 @@ import { scanK, elbowK, bestSilhouetteK } from "../lib/evaluation.js";
 const DATA_SEED = 42;
 const SIZES = [50, 100, 200, 300];
 const SOURCES = { bawaan: "Data bawaan", kanvas: "Gambar sendiri" };
-const INIT_LABEL = { "k-means++": "k-means++", random: "Random" };
+const INIT_LABEL = { "k-means++": "k-means++", random: "Random", tetap: "Tetap (dari slide)" };
 const INIT_EXPLAIN = {
   random:
     "<b>Random</b>: K titik data dipilih acak sebagai centroid awal. Sederhana, tapi hasilnya bisa jelek kalau dua centroid awal berdekatan.",
   "k-means++":
     "<b>k-means++</b>: centroid pertama dipilih acak. Centroid berikutnya dipilih dengan peluang sebanding kuadrat jarak ke centroid terdekat, jadi centroid awal cenderung saling berjauhan. Ini bawaan scikit-learn.",
+  manual:
+    "<b>Tetap</b>: centroid awal sudah ditentukan, sama dengan contoh di slide kuliah: C1(3; 4) dan C2(6; 4). Cocokkan angka di tabel jarak dengan hitunganmu sendiri.",
 };
 const STAGE = { init: "Inisialisasi", assign: "Assignment", update: "Update centroid" };
 const SCAN_K_MAX = MAX_CLUSTERS;
@@ -111,6 +113,11 @@ export async function mount(el) {
   });
 
   const feat = (name) => DATASETS[state.datasetKey].features.find((f) => f.name === name);
+  /* Centroid awal tetap hanya tersedia untuk dataset bawaan yang menyediakannya (contoh slide) dan K yang cocok. */
+  const fixedInit = () => {
+    const ds = DATASETS[state.datasetKey];
+    return state.source === "bawaan" && ds.initialCentroids && state.k === ds.initialCentroids.length ? ds.initialCentroids : null;
+  };
 
   function syncControls() {
     const ds = DATASETS[state.datasetKey];
@@ -127,7 +134,9 @@ export async function mount(el) {
     q('[data-k="scale"]').checked = state.scale;
     const kanvas = state.source === "kanvas";
     q('[data-label="dataset"]').textContent = kanvas ? "Tema sumbu" : "Dataset";
-    el.querySelectorAll("[data-only]").forEach((f) => (f.hidden = f.dataset.only !== state.source));
+    el.querySelectorAll("[data-only]").forEach((f) => (f.hidden = f.dataset.only !== state.source || !!ds.rows));
+    q('[data-k="init"] option[value="tetap"]').hidden = !fixedInit();
+    q('[data-act="reseed"]').disabled = state.init === "tetap";
     canvasHost.hidden = !kanvas;
     if (kanvas && !canvas) {
       canvas = createDataCanvas(canvasHost, {
@@ -152,7 +161,10 @@ export async function mount(el) {
     if (raw.length >= state.k) {
       model.scaler = fitScaler(raw, state.scale);
       model.Xm = model.scaler.transform(raw);
-      model.run = runKMeans(model.Xm, state.k, { init: state.init, seed: state.initSeed });
+      const fixed = state.init === "tetap" ? fixedInit() : null;
+      model.run = fixed
+        ? runKMeans(model.Xm, state.k, { initialCentroids: model.scaler.transform(fixed) })
+        : runKMeans(model.Xm, state.k, { init: state.init, seed: state.initSeed });
     }
     state.phase = 0;
     state.selected = raw.length ? Math.min(state.selected, raw.length - 1) : null;
@@ -173,7 +185,8 @@ export async function mount(el) {
         scan = { key, rows: [] };
       } else {
         const X = fitScaler(model.raw, state.scale).transform(model.raw);
-        const rows = scanK(X, SCAN_K_MAX, { init: state.init, seed: 0, nInit: 10 });
+        // Scan selalu memakai inisialisasi acak: centroid tetap hanya berlaku untuk satu K.
+        const rows = scanK(X, SCAN_K_MAX, { init: state.init === "tetap" ? "k-means++" : state.init, seed: 0, nInit: 10 });
         scan = { key, rows, elbow: elbowK(rows), sil: bestSilhouetteK(rows) };
       }
     }
@@ -332,11 +345,17 @@ export async function mount(el) {
     else if (key === "datasetKey") {
       state.datasetKey = e.target.value;
       [state.x, state.y] = DATASETS[state.datasetKey].default2d;
-      if (state.source === "bawaan") state.k = state.datasetKey === "mall" ? 5 : 4;
+      if (state.source === "bawaan") {
+        const fixed = DATASETS[state.datasetKey].initialCentroids;
+        state.k = fixed ? fixed.length : state.datasetKey === "mall" ? 5 : 4;
+        state.scale = !fixed; // contoh slide dihitung tanpa standardisasi, sama dengan hitungan tangan
+        state.init = fixed ? "tetap" : state.init === "tetap" ? "k-means++" : state.init;
+      }
     } else if (key === "n") state.n = Number(e.target.value);
     else if (key === "k") state.k = Math.max(2, Math.min(MAX_CLUSTERS, Math.round(Number(e.target.value)) || 2));
     else if (key === "scale") state.scale = e.target.checked;
     else state[key] = e.target.value;
+    if (state.init === "tetap" && !fixedInit()) state.init = "k-means++";
     syncControls();
     compute();
   });

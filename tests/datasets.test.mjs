@@ -1,9 +1,11 @@
 /* Test src/lib/datasets.js: generator dataset bawaan. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DATASETS, generate, selectColumns, fromCanvasPoints } from "../src/lib/datasets.js";
+import { DATASETS, SLIDE, generate, selectColumns, fromCanvasPoints } from "../src/lib/datasets.js";
+import { runKMeans } from "../src/lib/kmeans.js";
 
-for (const spec of Object.values(DATASETS)) {
+/* Dataset sintetis (dibangkitkan dari segmen). Dataset dengan data tetap diuji terpisah. */
+for (const spec of Object.values(DATASETS).filter((s) => !s.rows)) {
   test(`${spec.key}: deterministik, dalam rentang, desimal sesuai`, () => {
     const a = generate(spec, 300, 42);
     const b = generate(spec, 300, 42);
@@ -47,4 +49,17 @@ test("fromCanvasPoints: posisi kanvas jadi nilai fitur sesuai rentang", () => {
 test("fromCanvasPoints: kanvas kosong menghasilkan dataset kosong", () => {
   const ds = fromCanvasPoints([], DATASETS.mall.features[0], DATASETS.mall.features[1]);
   assert.equal(ds.rows.length, 0);
+});
+
+test("contoh slide M1–M7: data tetap dan hasil sama dengan slide kuliah", () => {
+  const ds = generate(SLIDE, 999, 1); // n dan seed diabaikan untuk data tetap
+  assert.deepEqual(ds.ids, ["M1", "M2", "M3", "M4", "M5", "M6", "M7"]);
+  assert.deepEqual(ds.rows, SLIDE.rows);
+  const run = runKMeans(ds.rows, 2, { initialCentroids: SLIDE.initialCentroids });
+  // Slide: C1 = {M1, M2, M6, M7}, C2 = {M3, M4, M5}, berhenti di iterasi 2.
+  assert.deepEqual(run.labels, [0, 0, 1, 1, 1, 0, 0]);
+  assert.equal(run.iterations.length, 2);
+  // Jarak iterasi 1 ke C1(3, 4), dibulatkan 2 desimal seperti di slide.
+  assert.deepEqual(run.iterations[0].distances.map((d) => +d[0].toFixed(2)), [1.41, 1.8, 2.06, 3.94, 4.06, 0.94, 1.12]);
+  assert.deepEqual(run.centroids.map((c) => c.map((v) => +v.toFixed(3))), [[2.875, 4.95], [6.167, 3]]);
 });

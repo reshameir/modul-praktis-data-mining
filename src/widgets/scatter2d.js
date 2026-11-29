@@ -7,6 +7,7 @@
 export const MAX_CLUSTERS = 8;
 export const SYMBOLS = ["circle", "square", "diamond", "triangle-up", "cross", "star", "hexagon", "triangle-down"];
 export const clusterName = (j) => "C" + (j + 1);
+const LABEL_POINTS_MAX = 12;
 
 let plotlyPromise = null;
 
@@ -67,9 +68,15 @@ export function renderClusterScatter(Plotly, el, model, onSelect) {
   const hover = "<b>%{customdata[0]}</b> · %{customdata[1]}<br>" +
     `${model.xLabel}: %{x}<br>${model.yLabel}: %{y}<extra></extra>`;
 
+  // Data kecil (mis. contoh slide M1–M7): tiap titik diberi label ID supaya
+  // mudah dicocokkan dengan hitungan tangan.
+  const labelPoints = x.length <= LABEL_POINTS_MAX;
   const pointTrace = (idx, name, marker) => ({
     type: "scatter",
-    mode: "markers",
+    mode: labelPoints ? "markers+text" : "markers",
+    text: labelPoints ? idx.map((i) => ids[i]) : undefined,
+    textposition: "bottom right",
+    textfont: { size: 11.5, color: t.muted, family: t.font },
     name,
     x: idx.map((i) => x[i]),
     y: idx.map((i) => y[i]),
