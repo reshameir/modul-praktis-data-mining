@@ -267,6 +267,12 @@
 .fig .s3 { fill: var(--series-3); }
 .fig .s4 { fill: var(--series-4); }
 .fig .arrow { fill: var(--muted); }
+/* Regresi: residual (garis tegak), kotak e², dan garis pembanding rata-rata. */
+.fig .res { stroke: var(--series-1); stroke-width: 2; fill: none; }
+.fig .sq { fill: color-mix(in srgb, var(--series-2) 22%, transparent); stroke: var(--series-2); stroke-width: 1.4; }
+.fig .s2-ln { stroke: var(--series-2); stroke-width: 2.5; fill: none; }
+.fig text.ok { fill: var(--ok); }
+.fig text.bad { fill: var(--warn); }
 
 /* Visual berpasangan (sebelum/sesudah): berdampingan di laptop, menumpuk di HP. */
 .fig-pair { display: flex; align-items: center; gap: 6px; }

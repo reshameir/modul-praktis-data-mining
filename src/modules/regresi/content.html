@@ -1,0 +1,1151 @@
+<!-- Isi case Regresi Linier. Fragmen HTML biasa: disisipkan apa adanya ke dalam layout case.
+     Sumber teks: docs/modul-regresi.md. Kalau isi diubah, ubah keduanya.
+     Dibuat dari md dengan skrip konversi; visual SVG inline memakai class .fig di widgets.css.
+     Contoh kode ditulis di dalam <div class="cb"> sebagai script type="text/plain".
+     data-copy="off" = kode praktikum, sengaja dikunci supaya diketik sendiri di Colab. -->
+
+<!-- ============================== HERO ============================== -->
+<section class="hero" id="mulai">
+  <span class="eyebrow">Penambangan Data · Minggu 11 · Sub-CPMK 2.1</span>
+  <h1>Menebak angka dari data: berapa jam tiket ini selesai?</h1>
+  <p class="lead">Di case K-Means kamu menemukan kelompok di data yang tidak berlabel. Hari ini kamu memakai data yang <b>punya jawaban</b>: ratusan tiket helpdesk yang sudah selesai, lengkap dengan lama penyelesaiannya. Dari situ kamu melatih model regresi linier untuk menebak lama penyelesaian tiket baru, lalu mengukur seberapa jauh tebakannya meleset.</p>
+  <ul class="meta-row">
+    <li><b>100 menit</b> · 1 sesi praktikum</li>
+    <li>Output: <b>notebook Colab berisi model regresi linier sederhana dan berganda</b>, lengkap dengan evaluasi MAE, MSE, RMSE, R² di data uji dan prediksi tiket baru</li>
+    <li>Bagian A bisa dibaca ulang kapan saja; semua contohnya bisa dihitung dengan kalkulator atau Excel</li>
+  </ul>
+
+  <div class="howto">
+    <div><b>Pahami dulu garisnya, baru ke kode</b>Bagian A menjelaskan dari nol: apa itu garis regresi, bagaimana garis "terbaik" dicari, dan cara membaca setiap metrik. Contohnya memakai data slide kuliah (suhu ruangan vs jumlah barang cacat), jadi kamu bisa mencocokkannya dengan hitungan di kelas teori.</div>
+    <div><b>Ketik sendiri di Colab</b>Tombol <span class="tag-demo">Open in Colab</span> membuka template berisi langkah-langkah kosong. Kode berlabel <span class="tag-demo">Ketik sendiri</span> tidak bisa disalin, karena tanganmu perlu terbiasa menulis <code>LinearRegression()</code>, <code>fit(...)</code>, dan <code>predict(...)</code> sendiri.</div>
+    <div><b>Tandai progresmu</b>Klik <span class="tag-demo">Tandai selesai</span> di akhir tiap langkah. Progres tersimpan di browser kamu.</div>
+  </div>
+
+  <h3>Sebelum mulai</h3>
+  <ul class="checklist">
+    <li><label><input type="checkbox" id="pra-1"><span>Kamu punya akun Google dan sudah login di browser.</span></label></li>
+    <li><label><input type="checkbox" id="pra-2"><span>Kamu bisa membuka Google Colab dan menjalankan satu sel (tekan <kbd>Shift</kbd>+<kbd>Enter</kbd>).</span></label></li>
+    <li><label><input type="checkbox" id="pra-3"><span>Kamu masih ingat <code>df.head()</code>, <code>df.describe()</code>, dan <code>plt.scatter(...)</code> dari materi EDA.</span></label></li>
+    <li><label><input type="checkbox" id="pra-4"><span>Koneksi internet stabil, karena data dimuat langsung dari internet.</span></label></li>
+  </ul>
+</section>
+
+<!-- ============================== BAGIAN A ============================== -->
+<div class="part" id="bagian-a">
+  <div class="part-label">Bagian A · ±30 menit</div>
+  <h2>Apa itu regresi dan bagaimana mengukurnya</h2>
+  <p>Bagian ini membangun pemahaman dari nol. Ikuti ceritanya, hitung contohnya, dan jawab pertanyaan latihannya sebelum pindah ke kode.</p>
+</div>
+
+<!-- A1 -->
+<section class="block" id="a1">
+  <div class="block-head">
+    <div class="block-num">A1</div>
+    <div class="block-title">
+      <h2>Janji "selesai dalam satu hari kerja"</h2>
+      <div class="chips"><span class="chip">±5 menit</span><span class="chip">supervised</span><span class="chip">regresi</span><span class="chip">target</span><span class="chip">fitur</span></div>
+    </div>
+  </div>
+  <p>Bayangkan kamu magang di helpdesk TI kampus. Setiap kali ada masalah (Wi-Fi lab mati, akun e-learning terkunci, proyektor kelas rusak), dosen atau mahasiswa membuat <b>tiket</b>. Di halaman tiket tertulis janji: <i>"Tiket Anda akan selesai dalam 8 jam kerja."</i></p>
+  <p>Masalahnya, janji itu sering meleset. Ada tiket yang selesai dalam 2 jam, ada yang baru beres keesokan harinya. Pelapor yang menunggu kesal, dan kepala helpdesk sering ditegur. Kepala helpdesk bertanya kepadamu:</p>
+  <p><i>"Bisa tidak, begitu tiket masuk, kita langsung kasih perkiraan yang jujur? Misalnya 'tiket Anda diperkirakan selesai dalam ±5 jam'."</i></p>
+  <p>Kamu membuka sistem tiket dan menemukan catatan <b>300 tiket yang sudah selesai</b>. Untuk setiap tiket tercatat: berapa tiket lain yang masih antre saat tiket itu masuk, berapa teknisi yang bertugas, prioritas tiketnya, dan <b>berapa jam sampai tiket itu selesai</b>.</p>
+  <p>Kolom terakhir itu penting. Di case K-Means, data pelanggan tidak punya kolom jawaban. Di sini, setiap tiket lama sudah punya "kunci jawaban": lama penyelesaiannya. Model bisa belajar dari pasangan <i>keadaan saat tiket masuk → lama penyelesaian</i>, lalu menebak lama penyelesaian tiket baru.</p>
+  <div class="callout concept">
+    <span class="callout-label">Regresi = menebak sebuah angka dari data yang sudah punya jawaban</span>
+    <p>Kolom yang ditebak disebut <b>target</b> (di sini: Durasi). Kolom yang dipakai untuk menebak disebut <b>fitur</b> (Antrean, Teknisi, Prioritas). Karena model belajar dari data yang sudah ada jawabannya, regresi termasuk <b>supervised learning</b>, sama seperti klasifikasi.</p>
+  </div>
+  <!-- Visual: tiga-pertanyaan (SVG inline; ikut tema lewat class di widgets.css) -->
+  <figure class="fig">
+    <svg class="v-wide" viewBox="0 0 762 248" role="img" aria-label="Tiga jenis pertanyaan tentang tiket helpdesk. Regresi: berapa jam tiket selesai, jawabannya angka. Klasifikasi: apakah tiket melewati batas 8 jam, jawabannya kategori Ya atau Tidak. Clustering: jenis tiket apa saja yang sering muncul, data tanpa jawaban dikelompokkan."><rect class="box-acc" x="6" y="6" width="238" height="236" rx="10"/><text x="20" y="30" class="b">Regresi</text><text x="230" y="30" text-anchor="end" class="sm mut">topik hari ini</text><text x="20" y="50" class="sm">Berapa jam tiket</text><text x="20" y="66" class="sm">ini selesai?</text><path class="ax" d="M28 78V198H222"/><path class="acc-ln" d="M34 179L216 97"/><circle class="s1 pt" cx="43.1" cy="179" r="4"/><circle class="s1 pt" cx="61.3" cy="159.6" r="4"/><circle class="s1 pt" cx="79.5" cy="168.2" r="4"/><circle class="s1 pt" cx="97.7" cy="143.4" r="4"/><circle class="s1 pt" cx="115.9" cy="151" r="4"/><circle class="s1 pt" cx="134.1" cy="127.2" r="4"/><circle class="s1 pt" cx="152.3" cy="135.8" r="4"/><circle class="s1 pt" cx="170.5" cy="111" r="4"/><circle class="s1 pt" cx="188.7" cy="116.4" r="4"/><circle class="s1 pt" cx="206.9" cy="94.8" r="4"/><text x="20" y="226" class="sm b">Jawaban: angka (mis. 5,2 jam)</text><rect class="box" x="258" y="6" width="238" height="236" rx="10"/><text x="272" y="30" class="b">Klasifikasi</text><text x="272" y="50" class="sm">Apakah tiket ini melewati</text><text x="272" y="66" class="sm">batas 8 jam?</text><path class="ax" d="M280 78V198H474"/><path class="dash" d="M313.3 84L458.9 186.6"/><circle class="s1 pt" cx="300.6" cy="170.4" r="4"/><circle class="s1 pt" cx="322.4" cy="181.2" r="4"/><circle class="s1 pt" cx="313.3" cy="148.8" r="4"/><circle class="s1 pt" cx="344.2" cy="165" r="4"/><circle class="s1 pt" cx="337" cy="138" r="4"/><circle class="s1 pt" cx="362.4" cy="175.8" r="4"/><rect class="s2 pt" x="391.2" y="96.2" width="8" height="8"/><rect class="s2 pt" x="413" y="123.2" width="8" height="8"/><rect class="s2 pt" x="436.7" y="101.6" width="8" height="8"/><rect class="s2 pt" x="405.8" y="85.4" width="8" height="8"/><rect class="s2 pt" x="445.8" y="128.6" width="8" height="8"/><rect class="s2 pt" x="382.1" y="112.4" width="8" height="8"/><text x="295.1" y="125" class="sm b">Tidak</text><text x="462.5" y="168.2" text-anchor="end" class="sm b">Ya</text><text x="272" y="226" class="sm b">Jawaban: kategori (Ya / Tidak)</text><rect class="box" x="510" y="6" width="238" height="236" rx="10"/><text x="524" y="30" class="b">Clustering</text><text x="524" y="50" class="sm">Jenis tiket apa saja</text><text x="524" y="66" class="sm">yang sering muncul?</text><path class="ax" d="M532 78V198H726"/><circle class="s1 pt" cx="556.2" cy="111" r="4"/><circle class="s1 pt" cx="574.4" cy="100.2" r="4"/><circle class="s1 pt" cx="565.3" cy="125" r="4"/><circle class="s1 pt" cx="583.5" cy="116.4" r="4"/><rect class="s2 pt" x="661.4" y="96.2" width="8" height="8"/><rect class="s2 pt" x="679.6" y="103.8" width="8" height="8"/><rect class="s2 pt" x="670.5" y="85.4" width="8" height="8"/><rect class="s2 pt" x="694.2" y="90.8" width="8" height="8"/><path class="s3 pt" d="M619.9 170.3L625.4 175.8L619.9 181.3L614.4 175.8Z"/><path class="s3 pt" d="M638.1 159.5L643.6 165L638.1 170.5L632.6 165Z"/><path class="s3 pt" d="M629 181.1L634.5 186.6L629 192.1L623.5 186.6Z"/><path class="s3 pt" d="M650.8 173.5L656.3 179L650.8 184.5L645.3 179Z"/><text x="524" y="226" class="sm b">Data tanpa jawaban: kelompok</text></svg><svg class="v-tall" viewBox="0 0 360 702" role="img" aria-label="Tiga jenis pertanyaan tentang tiket helpdesk. Regresi: berapa jam tiket selesai, jawabannya angka. Klasifikasi: apakah tiket melewati batas 8 jam, jawabannya kategori Ya atau Tidak. Clustering: jenis tiket apa saja yang sering muncul, data tanpa jawaban dikelompokkan."><rect class="box-acc" x="8" y="6" width="344" height="220" rx="10"/><text x="22" y="30" class="b">Regresi</text><text x="338" y="30" text-anchor="end" class="sm mut">topik hari ini</text><text x="22" y="50" class="sm">Berapa jam tiket</text><text x="22" y="66" class="sm">ini selesai?</text><path class="ax" d="M30 78V182H330"/><path class="acc-ln" d="M36 165L324 95"/><circle class="s1 pt" cx="50.4" cy="165" r="4"/><circle class="s1 pt" cx="79.2" cy="148.4" r="4"/><circle class="s1 pt" cx="108" cy="155.8" r="4"/><circle class="s1 pt" cx="136.8" cy="134.6" r="4"/><circle class="s1 pt" cx="165.6" cy="141" r="4"/><circle class="s1 pt" cx="194.4" cy="120.8" r="4"/><circle class="s1 pt" cx="223.2" cy="128.2" r="4"/><circle class="s1 pt" cx="252" cy="107" r="4"/><circle class="s1 pt" cx="280.8" cy="111.6" r="4"/><circle class="s1 pt" cx="309.6" cy="93.2" r="4"/><text x="22" y="210" class="sm b">Jawaban: angka (mis. 5,2 jam)</text><rect class="box" x="8" y="238" width="344" height="220" rx="10"/><text x="22" y="262" class="b">Klasifikasi</text><text x="22" y="282" class="sm">Apakah tiket ini melewati</text><text x="22" y="298" class="sm">batas 8 jam?</text><path class="ax" d="M30 310V414H330"/><path class="dash" d="M79.2 316L309.6 403.4"/><circle class="s1 pt" cx="59" cy="389.6" r="4"/><circle class="s1 pt" cx="93.6" cy="398.8" r="4"/><circle class="s1 pt" cx="79.2" cy="371.2" r="4"/><circle class="s1 pt" cx="128.2" cy="385" r="4"/><circle class="s1 pt" cx="116.6" cy="362" r="4"/><circle class="s1 pt" cx="157" cy="394.2" r="4"/><rect class="s2 pt" x="204.8" y="325.8" width="8" height="8"/><rect class="s2 pt" x="239.4" y="348.8" width="8" height="8"/><rect class="s2 pt" x="276.8" y="330.4" width="8" height="8"/><rect class="s2 pt" x="227.8" y="316.6" width="8" height="8"/><rect class="s2 pt" x="291.2" y="353.4" width="8" height="8"/><rect class="s2 pt" x="190.4" y="339.6" width="8" height="8"/><text x="50.4" y="351" class="sm b">Tidak</text><text x="315.4" y="387.8" text-anchor="end" class="sm b">Ya</text><text x="22" y="442" class="sm b">Jawaban: kategori (Ya / Tidak)</text><rect class="box" x="8" y="470" width="344" height="220" rx="10"/><text x="22" y="494" class="b">Clustering</text><text x="22" y="514" class="sm">Jenis tiket apa saja</text><text x="22" y="530" class="sm">yang sering muncul?</text><path class="ax" d="M30 542V646H330"/><circle class="s1 pt" cx="64.8" cy="571" r="4"/><circle class="s1 pt" cx="93.6" cy="561.8" r="4"/><circle class="s1 pt" cx="79.2" cy="583" r="4"/><circle class="s1 pt" cx="108" cy="575.6" r="4"/><rect class="s2 pt" x="233.6" y="557.8" width="8" height="8"/><rect class="s2 pt" x="262.4" y="564.2" width="8" height="8"/><rect class="s2 pt" x="248" y="548.6" width="8" height="8"/><rect class="s2 pt" x="285.4" y="553.2" width="8" height="8"/><path class="s3 pt" d="M165.6 620.7L171.1 626.2L165.6 631.7L160.1 626.2Z"/><path class="s3 pt" d="M194.4 611.5L199.9 617L194.4 622.5L188.9 617Z"/><path class="s3 pt" d="M180 629.9L185.5 635.4L180 640.9L174.5 635.4Z"/><path class="s3 pt" d="M214.6 623.5L220.1 629L214.6 634.5L209.1 629Z"/><text x="22" y="674" class="sm b">Data tanpa jawaban: kelompok</text></svg>
+    <figcaption>Tiga jenis pertanyaan, tiga jenis metode. Hari ini fokus ke regresi: jawabannya berupa angka.</figcaption>
+  </figure>
+  <p>Bedanya dengan materi lain:</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Jenis</th><th>Data latih punya jawaban?</th><th>Yang ditebak</th><th>Contoh di helpdesk</th></tr></thead>
+      <tbody>
+        <tr><td><b>Regresi</b></td><td>Ya</td><td>Angka</td><td>Berapa jam tiket selesai?</td></tr>
+        <tr><td>Klasifikasi</td><td>Ya</td><td>Kategori</td><td>Apakah tiket akan melewati batas 8 jam?</td></tr>
+        <tr><td>Clustering</td><td>Tidak</td><td>Kelompok</td><td>Jenis tiket apa saja yang sering muncul?</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Regresi dipakai di banyak tempat: memperkirakan harga rumah dari luas dan lokasinya, jumlah pengunjung toko online besok, atau kebutuhan stok bulan depan.</p>
+  <div class="callout quiz">
+    <span class="callout-label">Coba jawab</span>
+    <p>Mana yang termasuk masalah regresi? (a) Menebak harga laptop bekas dari umur dan spesifikasinya. (b) Menebak apakah sebuah email spam atau bukan. (c) Menebak jumlah pengunjung website kampus besok.</p>
+    <details class="answer">
+      <summary>Lihat jawaban</summary>
+      <p>(a) dan (c) adalah <b>regresi</b>, karena yang ditebak berupa angka (rupiah, jumlah pengunjung). (b) adalah <b>klasifikasi</b>, karena jawabannya kategori (spam / bukan spam).</p>
+    </details>
+  </div>
+</section>
+
+<!-- A2 -->
+<section class="block" id="a2">
+  <div class="block-head">
+    <div class="block-num">A2</div>
+    <div class="block-title">
+      <h2>Garis lurus ŷ = a + bx</h2>
+      <div class="chips"><span class="chip">±5 menit</span><span class="chip">variabel bebas</span><span class="chip">variabel terikat</span><span class="chip">intercept</span><span class="chip">slope</span><span class="chip">ekstrapolasi</span></div>
+    </div>
+  </div>
+  <p>Regresi linier menebak target dengan <b>garis lurus</b>. Kalau fiturnya hanya satu, namanya <b>regresi linier sederhana</b>:</p>
+  <div class="cb" data-lang="text" data-file="Regresi linier sederhana">
+<script type="text/plain">
+ŷ = a + b·x
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Simbol</th><th>Nama</th><th>Arti</th></tr></thead>
+      <tbody>
+        <tr><td><code>x</code></td><td>variabel bebas (<i>independent</i>)</td><td>Fitur yang dipakai untuk menebak. Nilainya "diberikan".</td></tr>
+        <tr><td><code>ŷ</code></td><td>prediksi</td><td>Tebakan model untuk target. Dibaca "y topi".</td></tr>
+        <tr><td><code>y</code></td><td>variabel terikat (<i>dependent</i>)</td><td>Nilai target yang sebenarnya. Nilainya bergantung pada x.</td></tr>
+        <tr><td><code>a</code></td><td>intercept</td><td>Nilai ŷ saat x = 0. Titik garis memotong sumbu tegak.</td></tr>
+        <tr><td><code>b</code></td><td>slope / kemiringan</td><td>Perubahan ŷ setiap kali x naik 1 satuan.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <!-- Visual: anatomi-garis (SVG inline; ikut tema lewat class di widgets.css) -->
+  <figure class="fig narrow">
+    <svg viewBox="0 0 520 290" role="img" aria-label="Garis lurus y topi sama dengan a ditambah b kali x. Titik a adalah tempat garis memotong sumbu tegak, yaitu nilai y topi saat x sama dengan 0. Segitiga kecil menunjukkan: setiap x naik 1, y topi naik sebesar b."><defs><marker id="ah-r2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10Z"/></marker></defs><path class="ax" d="M60 20V262H500"/><text x="500" y="282" text-anchor="end" class="mut sm">x</text><text x="50" y="26" text-anchor="end" class="mut sm">ŷ</text><path class="acc-ln" d="M60 196L480 64"/><circle class="acc pt" cx="60" cy="196" r="6"/><text x="50" y="200" text-anchor="end" class="b">a</text><path class="ln" d="M120 230L72 202" marker-end="url(#ah-r2)"/><text x="126" y="236" class="sm b">a (intercept): nilai ŷ saat x = 0</text><path class="dash" d="M260 133.1H350V104.9"/><text x="305" y="153.1" text-anchor="middle" class="sm">x naik 1</text><text x="360" y="123" class="sm b">ŷ naik b</text><text x="90" y="36" class="b">ŷ = a + b·x</text><text x="90" y="58" class="sm mut">b > 0: garis naik, b < 0: turun</text><text x="90" y="78" class="sm mut">b = 0: garis datar</text></svg>
+    <figcaption>a menentukan posisi garis, b menentukan kemiringannya.</figcaption>
+  </figure>
+  <p>Contoh dari slide kuliah: sebuah perusahaan menyimpan produk di gudang ber-AC dan mencatat rata-rata suhu ruangan (x, °C) serta jumlah produk cacat (y) selama 10 hari.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Hari</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th></tr></thead>
+      <tbody>
+        <tr><td>Suhu x (°C)</td><td>24</td><td>22</td><td>21</td><td>20</td><td>22</td><td>19</td><td>20</td><td>23</td><td>24</td><td>25</td></tr>
+        <tr><td>Cacat y</td><td>10</td><td>5</td><td>6</td><td>3</td><td>6</td><td>4</td><td>5</td><td>9</td><td>11</td><td>13</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Garis regresinya (cara menghitungnya di A3):</p>
+  <div class="cb" data-lang="text" data-file="Garis regresi data suhu">
+<script type="text/plain">
+ŷ = −27,02 + 1,56·x
+</script>
+  </div>
+  <ul>
+    <li><b>b = 1,56:</b> setiap suhu naik 1 °C, jumlah cacat diperkirakan bertambah sekitar 1,56 barang. Inilah angka yang paling berguna untuk perusahaan.</li>
+    <li><b>a = −27,02:</b> tebakan jumlah cacat saat suhu 0 °C. Secara fisik tidak masuk akal (cacat tidak mungkin negatif). Wajar, karena 0 °C jauh dari data yang dipakai (19–25 °C). Intercept sering hanya berfungsi sebagai "penyangga" supaya garisnya berada di posisi yang tepat.</li>
+  </ul>
+  <div class="callout warn">
+    <span class="callout-label">Hati-hati menebak di luar rentang data (ekstrapolasi)</span>
+    <p>Model hanya pernah melihat suhu 19–25 °C. Tebakan untuk 30 °C (ŷ ≈ 19,6 cacat) masih bisa dihitung, tapi tidak ada bukti bahwa hubungannya tetap lurus di sana. Mungkin pada 30 °C semua produk rusak, mungkin juga tidak bertambah lagi. Makin jauh dari rentang data, makin kecil kepercayaan kita pada tebakannya.</p>
+  </div>
+  <div class="callout quiz">
+    <span class="callout-label">Coba jawab</span>
+    <p>Pakai garis ŷ = −27,02 + 1,56·x untuk menebak jumlah cacat pada suhu 22 °C. Di data, hari dengan suhu 22 °C (hari 2 dan 5) punya 5 dan 6 cacat. Apakah tebakannya tepat?</p>
+    <details class="answer">
+      <summary>Lihat jawaban</summary>
+      <p>ŷ = −27,02 + 1,56 × 22 ≈ <b>7,3</b> cacat (dengan b yang tidak dibulatkan, 1,5556, hasilnya tepat 7,2). Tebakan itu lebih besar dari kedua nilai asli (5 dan 6). Garis regresi hampir tidak pernah tepat di setiap titik; selisihnya dibahas di A3.</p>
+    </details>
+  </div>
+</section>
+
+<!-- A3 -->
+<section class="block" id="a3">
+  <div class="block-head">
+    <div class="block-num">A3</div>
+    <div class="block-title">
+      <h2>Residual dan least squares</h2>
+      <div class="chips"><span class="chip">±6 menit</span><span class="chip">residual</span><span class="chip">least squares</span><span class="chip">asumsi</span><span class="chip">plot residual</span></div>
+    </div>
+  </div>
+  <p>Selisih antara nilai asli dan tebakan disebut <b>residual</b> (atau error):</p>
+  <div class="cb" data-lang="text" data-file="Residual">
+<script type="text/plain">
+e = y − ŷ
+</script>
+  </div>
+  <p>Residual positif berarti titiknya di atas garis (model menebak terlalu kecil). Residual negatif berarti titiknya di bawah garis (model menebak terlalu besar).</p>
+  <p>Ada banyak sekali garis yang bisa ditarik melewati titik-titik data. Garis mana yang "terbaik"? Regresi linier memakai metode <b>least squares (kuadrat terkecil)</b>: pilih a dan b yang membuat <b>jumlah kuadrat residual, Σe², sekecil mungkin</b>.</p>
+  <!-- Visual: residual-kotak (SVG inline; ikut tema lewat class di widgets.css) -->
+  <figure class="fig narrow">
+    <svg viewBox="0 0 520 300" role="img" aria-label="Sepuluh titik data suhu dan jumlah cacat dengan garis regresi. Dari setiap titik ditarik garis tegak putus-putus ke garis regresi, yaitu residual e sama dengan y dikurangi y topi. Tiga residual digambar sebagai kotak dengan sisi sepanjang residualnya."><path class="ax" d="M70 20V256H490"/><text x="100" y="273" text-anchor="middle" class="mut sm">19</text><text x="160" y="273" text-anchor="middle" class="mut sm">20</text><text x="220" y="273" text-anchor="middle" class="mut sm">21</text><text x="280" y="273" text-anchor="middle" class="mut sm">22</text><text x="340" y="273" text-anchor="middle" class="mut sm">23</text><text x="400" y="273" text-anchor="middle" class="mut sm">24</text><text x="460" y="273" text-anchor="middle" class="mut sm">25</text><text x="62" y="260" text-anchor="end" class="mut sm">0</text><text x="62" y="175.7" text-anchor="end" class="mut sm">5</text><text x="62" y="91.4" text-anchor="end" class="mut sm">10</text><text x="490" y="290" text-anchor="end" class="mut sm">Suhu (°C) →</text><text x="78" y="24" class="mut sm">Cacat</text><path class="acc-ln" d="M82 221.2L478 48.1"/><path class="dash" d="M400 87.4V82.2"/><rect class="sq" x="242.9" y="134.6" width="37.1" height="37.1"/><path class="dash" d="M280 171.7V134.6"/><path class="dash" d="M220 154.9V160.9"/><path class="dash" d="M160 205.4V187.1"/><path class="dash" d="M280 154.9V134.6"/><rect class="sq" x="100" y="188.6" width="24.7" height="24.7"/><path class="dash" d="M100 188.6V213.3"/><path class="dash" d="M160 171.7V187.1"/><path class="dash" d="M340 104.3V108.4"/><path class="dash" d="M400 70.6V82.2"/><rect class="sq" x="440.9" y="36.9" width="19.1" height="19.1"/><path class="dash" d="M460 36.9V56"/><circle class="s1 pt" cx="400" cy="87.4" r="5"/><circle class="s1 pt" cx="280" cy="171.7" r="5"/><circle class="s1 pt" cx="220" cy="154.9" r="5"/><circle class="s1 pt" cx="160" cy="205.4" r="5"/><circle class="s1 pt" cx="280" cy="154.9" r="5"/><circle class="s1 pt" cx="100" cy="188.6" r="5"/><circle class="s1 pt" cx="160" cy="171.7" r="5"/><circle class="s1 pt" cx="340" cy="104.3" r="5"/><circle class="s1 pt" cx="400" cy="70.6" r="5"/><circle class="s1 pt" cx="460" cy="36.9" r="5"/><text x="322" y="218.9" class="sm mut">garis putus-putus:</text><text x="322" y="238.9" class="sm b">e = y − ŷ</text><text x="238" y="193.7" text-anchor="middle" class="sm b">e²</text></svg>
+    <figcaption>Garis putus-putus = residual. Least squares mencari garis dengan total luas kotak e² paling kecil.</figcaption>
+  </figure>
+  <p>Kenapa dikuadratkan, bukan dijumlahkan langsung?</p>
+  <ul>
+    <li>Residual positif dan negatif <b>saling menghapus</b>. Untuk garis least squares, jumlah residual selalu tepat 0, jadi Σe tidak bisa membedakan garis yang bagus dari yang jelek.</li>
+    <li>Kuadrat membuat semua nilai positif, dan dari situ a dan b bisa dihitung langsung dengan rumus.</li>
+  </ul>
+  <p>Rumus yang dipakai di slide kuliah:</p>
+  <div class="cb" data-lang="text" data-file="Rumus a dan b (slide kuliah)">
+<script type="text/plain">
+b = [ n·Σxy − Σx·Σy ] / [ n·Σx² − (Σx)² ]
+a = [ Σy·Σx² − Σx·Σxy ] / [ n·Σx² − (Σx)² ]
+</script>
+  </div>
+  <p>Ada bentuk lain yang hasilnya sama dan lebih mudah diingat:</p>
+  <div class="cb" data-lang="text" data-file="Rumus a dan b (bentuk rata-rata)">
+<script type="text/plain">
+b = Σ(x − x̄)(y − ȳ) / Σ(x − x̄)²
+a = ȳ − b·x̄
+</script>
+  </div>
+  <p>x̄ dan ȳ adalah rata-rata x dan y. Bentuk kedua menunjukkan satu fakta penting: <b>garis regresi selalu melewati titik rata-rata (x̄, ȳ)</b>.</p>
+  <p>Dengan data suhu: n = 10, Σx = 220, Σy = 72, Σx² = 4.876, Σxy = 1.640, sehingga x̄ = 22 dan ȳ = 7,2.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th></th><th>Rumus slide</th><th>Rumus rata-rata</th></tr></thead>
+      <tbody>
+        <tr><td>b</td><td>(10 × 1.640 − 220 × 72) / (10 × 4.876 − 220²) = 560 / 360 = <b>1,5556</b></td><td>56 / 36 = <b>1,5556</b></td></tr>
+        <tr><td>a</td><td>(72 × 4.876 − 220 × 1.640) / 360 = −9.728 / 360 = <b>−27,02</b></td><td>7,2 − 1,5556 × 22 = <b>−27,02</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Residual kesepuluh hari itu (dibulatkan): −0,31 · −2,20 · 0,36 · −1,09 · −1,20 · 1,47 · 0,91 · 0,24 · 0,69 · 1,13. Jumlahnya <b>0</b>, sesuai penjelasan di atas.</p>
+  <p><b>Kapan garis lurus layak dipakai?</b> Regresi linier punya beberapa asumsi. Tiga yang paling penting:</p>
+  <ol class="steps-list">
+    <li><b>Hubungannya memang lurus.</b> Pada nilai x tertentu, rata-rata y berubah mengikuti garis lurus. Ini dicek pertama kali lewat scatter plot, sebelum melatih model.</li>
+    <li><b>Sebaran error sama di semua nilai x.</b> Titik-titik tidak makin melebar (atau menyempit) di satu sisi.</li>
+    <li><b>Error menyebar normal di sekitar garis.</b> Kebanyakan residual kecil dan dekat 0, sedikit yang besar, dan tidak berat sebelah.</li>
+  </ol>
+  <p>Cara praktis mengeceknya adalah <b>plot residual</b>: sumbu mendatar = prediksi, sumbu tegak = residual.</p>
+  <!-- Visual: pola-residual (SVG inline; ikut tema lewat class di widgets.css) -->
+  <figure class="fig">
+    <svg class="v-wide" viewBox="0 0 762 222" role="img" aria-label="Tiga plot residual. Baik: titik tersebar acak dalam pita mendatar dengan lebar sama. Hubungan tidak lurus: titik membentuk lengkung U. Sebaran melebar: titik membentuk corong yang makin lebar ke kanan."><text x="126" y="20" text-anchor="middle" class="b">Baik</text><path class="ax" d="M16 30V180H236"/><path class="dash" d="M16 105H236"/><circle class="s1 pt" cx="30.3" cy="130.2" r="3.6"/><circle class="s1 pt" cx="38" cy="100.8" r="3.6"/><circle class="s1 pt" cx="45.6" cy="117.5" r="3.6"/><circle class="s1 pt" cx="53.3" cy="95" r="3.6"/><circle class="s1 pt" cx="60.9" cy="92.9" r="3.6"/><circle class="s1 pt" cx="68.6" cy="146.7" r="3.6"/><circle class="s1 pt" cx="76.2" cy="151.7" r="3.6"/><circle class="s1 pt" cx="83.9" cy="72.6" r="3.6"/><circle class="s1 pt" cx="91.6" cy="128.1" r="3.6"/><circle class="s1 pt" cx="99.2" cy="130.5" r="3.6"/><circle class="s1 pt" cx="106.9" cy="57.4" r="3.6"/><circle class="s1 pt" cx="114.5" cy="107.9" r="3.6"/><circle class="s1 pt" cx="122.2" cy="72.7" r="3.6"/><circle class="s1 pt" cx="129.8" cy="107.3" r="3.6"/><circle class="s1 pt" cx="137.5" cy="91.6" r="3.6"/><circle class="s1 pt" cx="145.1" cy="138.5" r="3.6"/><circle class="s1 pt" cx="152.8" cy="92.1" r="3.6"/><circle class="s1 pt" cx="160.4" cy="69.7" r="3.6"/><circle class="s1 pt" cx="168.1" cy="102.8" r="3.6"/><circle class="s1 pt" cx="175.8" cy="81.8" r="3.6"/><circle class="s1 pt" cx="183.4" cy="88.5" r="3.6"/><circle class="s1 pt" cx="191.1" cy="146.9" r="3.6"/><circle class="s1 pt" cx="198.7" cy="80.2" r="3.6"/><circle class="s1 pt" cx="206.4" cy="96.3" r="3.6"/><circle class="s1 pt" cx="214" cy="124.1" r="3.6"/><circle class="s1 pt" cx="221.7" cy="150" r="3.6"/><text x="126" y="198" text-anchor="middle" class="sm b ok">✓ acak, lebar sama</text><text x="126" y="214" text-anchor="middle" class="sm mut">sumbu datar: prediksi · tegak: residual</text><text x="378" y="20" text-anchor="middle" class="b">Hubungan tidak lurus</text><path class="ax" d="M268 30V180H488"/><path class="dash" d="M268 105H488"/><circle class="s1 pt" cx="282.3" cy="62.6" r="3.6"/><circle class="s1 pt" cx="290" cy="70.8" r="3.6"/><circle class="s1 pt" cx="297.6" cy="79.5" r="3.6"/><circle class="s1 pt" cx="305.3" cy="85.4" r="3.6"/><circle class="s1 pt" cx="312.9" cy="97.7" r="3.6"/><circle class="s1 pt" cx="320.6" cy="101" r="3.6"/><circle class="s1 pt" cx="328.2" cy="126" r="3.6"/><circle class="s1 pt" cx="335.9" cy="122.2" r="3.6"/><circle class="s1 pt" cx="343.6" cy="116.6" r="3.6"/><circle class="s1 pt" cx="351.2" cy="126.4" r="3.6"/><circle class="s1 pt" cx="358.9" cy="123.8" r="3.6"/><circle class="s1 pt" cx="366.5" cy="142.1" r="3.6"/><circle class="s1 pt" cx="374.2" cy="135.5" r="3.6"/><circle class="s1 pt" cx="381.8" cy="140.2" r="3.6"/><circle class="s1 pt" cx="389.5" cy="133.1" r="3.6"/><circle class="s1 pt" cx="397.1" cy="130.7" r="3.6"/><circle class="s1 pt" cx="404.8" cy="139.8" r="3.6"/><circle class="s1 pt" cx="412.4" cy="131.9" r="3.6"/><circle class="s1 pt" cx="420.1" cy="126.1" r="3.6"/><circle class="s1 pt" cx="427.8" cy="107.4" r="3.6"/><circle class="s1 pt" cx="435.4" cy="104.3" r="3.6"/><circle class="s1 pt" cx="443.1" cy="109.9" r="3.6"/><circle class="s1 pt" cx="450.7" cy="88.4" r="3.6"/><circle class="s1 pt" cx="458.4" cy="93.3" r="3.6"/><circle class="s1 pt" cx="466" cy="73.4" r="3.6"/><circle class="s1 pt" cx="473.7" cy="73" r="3.6"/><text x="378" y="198" text-anchor="middle" class="sm b bad">✗ membentuk lengkung</text><text x="378" y="214" text-anchor="middle" class="sm mut">sumbu datar: prediksi · tegak: residual</text><text x="630" y="20" text-anchor="middle" class="b">Sebaran melebar</text><path class="ax" d="M520 30V180H740"/><path class="dash" d="M520 105H740"/><circle class="s1 pt" cx="534.3" cy="109.7" r="3.6"/><circle class="s1 pt" cx="542" cy="95" r="3.6"/><circle class="s1 pt" cx="549.6" cy="114.8" r="3.6"/><circle class="s1 pt" cx="557.3" cy="98.7" r="3.6"/><circle class="s1 pt" cx="564.9" cy="119.8" r="3.6"/><circle class="s1 pt" cx="572.6" cy="115.2" r="3.6"/><circle class="s1 pt" cx="580.2" cy="82.6" r="3.6"/><circle class="s1 pt" cx="587.9" cy="119.4" r="3.6"/><circle class="s1 pt" cx="595.6" cy="97.3" r="3.6"/><circle class="s1 pt" cx="603.2" cy="107.4" r="3.6"/><circle class="s1 pt" cx="610.9" cy="108" r="3.6"/><circle class="s1 pt" cx="618.5" cy="105.3" r="3.6"/><circle class="s1 pt" cx="626.2" cy="127.4" r="3.6"/><circle class="s1 pt" cx="633.8" cy="79.4" r="3.6"/><circle class="s1 pt" cx="641.5" cy="138.6" r="3.6"/><circle class="s1 pt" cx="649.1" cy="128" r="3.6"/><circle class="s1 pt" cx="656.8" cy="148.8" r="3.6"/><circle class="s1 pt" cx="664.4" cy="127.4" r="3.6"/><circle class="s1 pt" cx="672.1" cy="114.3" r="3.6"/><circle class="s1 pt" cx="679.8" cy="62.7" r="3.6"/><circle class="s1 pt" cx="687.4" cy="118.3" r="3.6"/><circle class="s1 pt" cx="695.1" cy="149.2" r="3.6"/><circle class="s1 pt" cx="702.7" cy="133.8" r="3.6"/><circle class="s1 pt" cx="710.4" cy="44.2" r="3.6"/><circle class="s1 pt" cx="718" cy="161.1" r="3.6"/><circle class="s1 pt" cx="725.7" cy="89" r="3.6"/><text x="630" y="198" text-anchor="middle" class="sm b bad">✗ membentuk corong</text><text x="630" y="214" text-anchor="middle" class="sm mut">sumbu datar: prediksi · tegak: residual</text></svg><svg class="v-tall" viewBox="0 0 360 650" role="img" aria-label="Tiga plot residual. Baik: titik tersebar acak dalam pita mendatar dengan lebar sama. Hubungan tidak lurus: titik membentuk lengkung U. Sebaran melebar: titik membentuk corong yang makin lebar ke kanan."><text x="180" y="20" text-anchor="middle" class="b">Baik</text><path class="ax" d="M30 30V174H330"/><path class="dash" d="M30 102H330"/><circle class="s1 pt" cx="47.5" cy="126.1" r="3.6"/><circle class="s1 pt" cx="58.1" cy="97.9" r="3.6"/><circle class="s1 pt" cx="68.7" cy="114" r="3.6"/><circle class="s1 pt" cx="79.3" cy="92.4" r="3.6"/><circle class="s1 pt" cx="89.9" cy="90.4" r="3.6"/><circle class="s1 pt" cx="100.5" cy="142" r="3.6"/><circle class="s1 pt" cx="111.1" cy="146.9" r="3.6"/><circle class="s1 pt" cx="121.7" cy="70.9" r="3.6"/><circle class="s1 pt" cx="132.3" cy="124.2" r="3.6"/><circle class="s1 pt" cx="142.9" cy="126.5" r="3.6"/><circle class="s1 pt" cx="153.5" cy="56.3" r="3.6"/><circle class="s1 pt" cx="164.1" cy="104.7" r="3.6"/><circle class="s1 pt" cx="174.7" cy="71" r="3.6"/><circle class="s1 pt" cx="185.3" cy="104.2" r="3.6"/><circle class="s1 pt" cx="195.9" cy="89.2" r="3.6"/><circle class="s1 pt" cx="206.5" cy="134.2" r="3.6"/><circle class="s1 pt" cx="217.1" cy="89.6" r="3.6"/><circle class="s1 pt" cx="227.7" cy="68.1" r="3.6"/><circle class="s1 pt" cx="238.3" cy="99.9" r="3.6"/><circle class="s1 pt" cx="248.9" cy="79.8" r="3.6"/><circle class="s1 pt" cx="259.5" cy="86.2" r="3.6"/><circle class="s1 pt" cx="270.1" cy="142.2" r="3.6"/><circle class="s1 pt" cx="280.7" cy="78.2" r="3.6"/><circle class="s1 pt" cx="291.3" cy="93.6" r="3.6"/><circle class="s1 pt" cx="301.9" cy="120.3" r="3.6"/><circle class="s1 pt" cx="312.5" cy="145.2" r="3.6"/><text x="180" y="192" text-anchor="middle" class="sm b ok">✓ acak, lebar sama</text><text x="180" y="208" text-anchor="middle" class="sm mut">sumbu datar: prediksi · tegak: residual</text><text x="180" y="234" text-anchor="middle" class="b">Hubungan tidak lurus</text><path class="ax" d="M30 244V388H330"/><path class="dash" d="M30 316H330"/><circle class="s1 pt" cx="47.5" cy="275.3" r="3.6"/><circle class="s1 pt" cx="58.1" cy="283.2" r="3.6"/><circle class="s1 pt" cx="68.7" cy="291.5" r="3.6"/><circle class="s1 pt" cx="79.3" cy="297.2" r="3.6"/><circle class="s1 pt" cx="89.9" cy="309" r="3.6"/><circle class="s1 pt" cx="100.5" cy="312.2" r="3.6"/><circle class="s1 pt" cx="111.1" cy="336.2" r="3.6"/><circle class="s1 pt" cx="121.7" cy="332.5" r="3.6"/><circle class="s1 pt" cx="132.3" cy="327.2" r="3.6"/><circle class="s1 pt" cx="142.9" cy="336.5" r="3.6"/><circle class="s1 pt" cx="153.5" cy="334" r="3.6"/><circle class="s1 pt" cx="164.1" cy="351.6" r="3.6"/><circle class="s1 pt" cx="174.7" cy="345.3" r="3.6"/><circle class="s1 pt" cx="185.3" cy="349.8" r="3.6"/><circle class="s1 pt" cx="195.9" cy="343" r="3.6"/><circle class="s1 pt" cx="206.5" cy="340.6" r="3.6"/><circle class="s1 pt" cx="217.1" cy="349.4" r="3.6"/><circle class="s1 pt" cx="227.7" cy="341.8" r="3.6"/><circle class="s1 pt" cx="238.3" cy="336.3" r="3.6"/><circle class="s1 pt" cx="248.9" cy="318.3" r="3.6"/><circle class="s1 pt" cx="259.5" cy="315.3" r="3.6"/><circle class="s1 pt" cx="270.1" cy="320.7" r="3.6"/><circle class="s1 pt" cx="280.7" cy="300.1" r="3.6"/><circle class="s1 pt" cx="291.3" cy="304.8" r="3.6"/><circle class="s1 pt" cx="301.9" cy="285.7" r="3.6"/><circle class="s1 pt" cx="312.5" cy="285.3" r="3.6"/><text x="180" y="406" text-anchor="middle" class="sm b bad">✗ membentuk lengkung</text><text x="180" y="422" text-anchor="middle" class="sm mut">sumbu datar: prediksi · tegak: residual</text><text x="180" y="448" text-anchor="middle" class="b">Sebaran melebar</text><path class="ax" d="M30 458V602H330"/><path class="dash" d="M30 530H330"/><circle class="s1 pt" cx="47.5" cy="534.5" r="3.6"/><circle class="s1 pt" cx="58.1" cy="520.4" r="3.6"/><circle class="s1 pt" cx="68.7" cy="539.4" r="3.6"/><circle class="s1 pt" cx="79.3" cy="523.9" r="3.6"/><circle class="s1 pt" cx="89.9" cy="544.2" r="3.6"/><circle class="s1 pt" cx="100.5" cy="539.8" r="3.6"/><circle class="s1 pt" cx="111.1" cy="508.5" r="3.6"/><circle class="s1 pt" cx="121.7" cy="543.8" r="3.6"/><circle class="s1 pt" cx="132.3" cy="522.6" r="3.6"/><circle class="s1 pt" cx="142.9" cy="532.3" r="3.6"/><circle class="s1 pt" cx="153.5" cy="532.9" r="3.6"/><circle class="s1 pt" cx="164.1" cy="530.3" r="3.6"/><circle class="s1 pt" cx="174.7" cy="551.5" r="3.6"/><circle class="s1 pt" cx="185.3" cy="505.5" r="3.6"/><circle class="s1 pt" cx="195.9" cy="562.3" r="3.6"/><circle class="s1 pt" cx="206.5" cy="552.1" r="3.6"/><circle class="s1 pt" cx="217.1" cy="572" r="3.6"/><circle class="s1 pt" cx="227.7" cy="551.5" r="3.6"/><circle class="s1 pt" cx="238.3" cy="538.9" r="3.6"/><circle class="s1 pt" cx="248.9" cy="489.4" r="3.6"/><circle class="s1 pt" cx="259.5" cy="542.7" r="3.6"/><circle class="s1 pt" cx="270.1" cy="572.4" r="3.6"/><circle class="s1 pt" cx="280.7" cy="557.6" r="3.6"/><circle class="s1 pt" cx="291.3" cy="471.6" r="3.6"/><circle class="s1 pt" cx="301.9" cy="583.8" r="3.6"/><circle class="s1 pt" cx="312.5" cy="514.7" r="3.6"/><text x="180" y="620" text-anchor="middle" class="sm b bad">✗ membentuk corong</text><text x="180" y="636" text-anchor="middle" class="sm mut">sumbu datar: prediksi · tegak: residual</text></svg>
+    <figcaption>Plot residual yang baik terlihat membosankan: acak, tanpa pola. Pola apa pun berarti ada yang belum ditangkap model.</figcaption>
+  </figure>
+  <div class="callout">
+    <span class="callout-label">Pola di plot residual = ada yang belum ditangkap model</span>
+    <p>Kalau residualnya acak, garis lurus sudah menangkap pola utamanya. Kalau residualnya membentuk lengkung atau corong, model linier kurang cocok, atau ada fitur penting yang belum dimasukkan. Kamu akan membuat plot ini di Langkah 8.</p>
+  </div>
+  <div class="callout quiz">
+    <span class="callout-label">Coba jawab</span>
+    <p>Hitung residual hari 1 (suhu 24 °C, cacat 10) dengan garis ŷ = −27,02 + 1,5556·x. Apa artinya tanda residual itu?</p>
+    <details class="answer">
+      <summary>Lihat jawaban</summary>
+      <p>ŷ = −27,02 + 1,5556 × 24 ≈ 10,31, sehingga e = 10 − 10,31 = <b>−0,31</b>. Residual negatif: titiknya sedikit di bawah garis, jadi model menebak sedikit <b>terlalu besar</b> untuk hari itu.</p>
+    </details>
+  </div>
+</section>
+
+<!-- A4 -->
+<section class="block" id="a4">
+  <div class="block-head">
+    <div class="block-num">A4</div>
+    <div class="block-title">
+      <h2>Mengukur performa: MAE, MSE, RMSE, R²</h2>
+      <div class="chips"><span class="chip">±7 menit</span><span class="chip">MAE</span><span class="chip">MSE</span><span class="chip">RMSE</span><span class="chip">R²</span><span class="chip">MAPE</span><span class="chip">MPE</span></div>
+    </div>
+  </div>
+  <p>Setelah garis didapat, kita perlu satu angka yang menjawab "seberapa bagus tebakannya?". Semua metrik di bawah dibangun dari residual.</p>
+  <p><b>MAE (Mean Absolute Error):</b> rata-rata besar residual, tanpa peduli tanda.</p>
+  <div class="cb" data-lang="text" data-file="Rumus MAE">
+<script type="text/plain">
+MAE = (1/n) · Σ |y − ŷ|
+</script>
+  </div>
+  <p><b>MSE (Mean Squared Error):</b> rata-rata kuadrat residual.</p>
+  <div class="cb" data-lang="text" data-file="Rumus MSE">
+<script type="text/plain">
+MSE = (1/n) · Σ (y − ŷ)²
+</script>
+  </div>
+  <p><b>RMSE (Root Mean Squared Error):</b> akar dari MSE, supaya satuannya kembali sama dengan target.</p>
+  <div class="cb" data-lang="text" data-file="Rumus RMSE">
+<script type="text/plain">
+RMSE = √MSE
+</script>
+  </div>
+  <!-- Visual: mae-vs-mse (SVG inline; ikut tema lewat class di widgets.css) -->
+  <figure class="fig">
+    <div class="fig-pair"><svg viewBox="0 0 330 282" role="img" aria-label="MAE: residual digambar sebagai garis tegak. Garis milik outlier hanya beberapa kali lebih panjang dari yang lain."><path class="ax" d="M50 28V252H310"/><text x="180" y="16" text-anchor="middle" class="b">MAE: panjang garis</text><path class="acc-ln" d="M60 218.5L300 92.5"/><path class="res" d="M72 208V212.2"/><path class="res" d="M96 208V199.6"/><path class="res" d="M120 172.3V187"/><path class="res" d="M144 187V174.4"/><path class="res" d="M168 153.4V161.8"/><path class="res" d="M204 218.5V142.9"/><path class="res" d="M232.8 124V127.8"/><path class="res" d="M256.8 128.2V115.2"/><path class="res" d="M280.8 94.6V102.6"/><circle class="s1 pt" cx="72" cy="208" r="4.5"/><circle class="s1 pt" cx="96" cy="208" r="4.5"/><circle class="s1 pt" cx="120" cy="172.3" r="4.5"/><circle class="s1 pt" cx="144" cy="187" r="4.5"/><circle class="s1 pt" cx="168" cy="153.4" r="4.5"/><circle class="s1 pt" cx="204" cy="218.5" r="4.5"/><circle class="s1 pt" cx="232.8" cy="124" r="4.5"/><circle class="s1 pt" cx="256.8" cy="128.2" r="4.5"/><circle class="s1 pt" cx="280.8" cy="94.6" r="4.5"/><text x="214" y="222.5" class="sm b">outlier</text><text x="180" y="272" text-anchor="middle" class="mut sm">x →</text></svg><div class="fig-arrow" aria-hidden="true">kuadratkan <span class="h">→</span><span class="v">↓</span></div><svg viewBox="0 0 330 282" role="img" aria-label="MSE: residual digambar sebagai kotak. Kotak milik outlier jauh lebih besar dari semua kotak lain."><path class="ax" d="M50 28V252H310"/><text x="180" y="16" text-anchor="middle" class="b">MSE: luas kotak</text><path class="acc-ln" d="M60 218.5L300 92.5"/><rect class="sq" x="67.8" y="208" width="4.2" height="4.2"/><rect class="sq" x="87.6" y="199.6" width="8.4" height="8.4"/><rect class="sq" x="105.3" y="172.3" width="14.7" height="14.7"/><rect class="sq" x="131.4" y="174.4" width="12.6" height="12.6"/><rect class="sq" x="159.6" y="153.4" width="8.4" height="8.4"/><rect class="sq" x="128.4" y="142.9" width="75.6" height="75.6"/><rect class="sq" x="229" y="124" width="3.8" height="3.8"/><rect class="sq" x="243.8" y="115.2" width="13" height="13"/><rect class="sq" x="272.8" y="94.6" width="8" height="8"/><circle class="s1 pt" cx="72" cy="208" r="4.5"/><circle class="s1 pt" cx="96" cy="208" r="4.5"/><circle class="s1 pt" cx="120" cy="172.3" r="4.5"/><circle class="s1 pt" cx="144" cy="187" r="4.5"/><circle class="s1 pt" cx="168" cy="153.4" r="4.5"/><circle class="s1 pt" cx="204" cy="218.5" r="4.5"/><circle class="s1 pt" cx="232.8" cy="124" r="4.5"/><circle class="s1 pt" cx="256.8" cy="128.2" r="4.5"/><circle class="s1 pt" cx="280.8" cy="94.6" r="4.5"/><text x="214" y="222.5" class="sm b">outlier</text><text x="180" y="272" text-anchor="middle" class="mut sm">x →</text></svg></div>
+    <figcaption>Titik dan garis yang sama. Kuadrat membuat satu error besar jauh lebih berbobot daripada banyak error kecil.</figcaption>
+  </figure>
+  <p>Dengan data suhu, dan versi yang hari ke-3-nya diganti menjadi outlier (cacat 6 → 14, misalnya karena AC sempat mati):</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Metrik</th><th>Data slide</th><th>Hari 3 jadi outlier</th><th>Naik</th></tr></thead>
+      <tbody>
+        <tr><td>MAE</td><td>0,96 cacat</td><td>1,73 cacat</td><td>×1,8</td></tr>
+        <tr><td>RMSE</td><td>1,12 cacat</td><td>2,72 cacat</td><td>×2,4</td></tr>
+        <tr><td>MSE</td><td>1,25 cacat²</td><td>7,40 cacat²</td><td>×5,9</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Cara membacanya:</p>
+  <ul>
+    <li><b>MAE 0,96:</b> rata-rata tebakan meleset sekitar 1 barang. Paling mudah dijelaskan ke orang awam.</li>
+    <li><b>MSE 1,25:</b> satuannya "cacat kuadrat", jadi sulit dibaca langsung. MSE berguna untuk membandingkan model, dan karena itulah yang diminimalkan least squares.</li>
+    <li><b>RMSE 1,12:</b> kembali ke satuan barang. RMSE <b>selalu ≥ MAE</b>. Kalau RMSE jauh lebih besar dari MAE, berarti ada beberapa tebakan yang meleset jauh.</li>
+    <li><b>Satu outlier</b> menaikkan MSE hampir 6 kali, sedangkan MAE kurang dari 2 kali. MSE dan RMSE <b>peka terhadap outlier</b>. Tapi MSE yang besar tidak otomatis berarti banyak outlier: model yang meleset rata di semua titik juga punya MSE besar.</li>
+  </ul>
+  <div class="callout warn">
+    <span class="callout-label">Jangan membandingkan MAE dengan MSE secara langsung</span>
+    <p>Satuannya berbeda (barang vs barang²). Bandingkan MAE dengan RMSE, atau bandingkan metrik yang sama antara dua model.</p>
+  </div>
+  <p><b>R² (koefisien determinasi):</b> seberapa jauh model lebih baik daripada tebakan paling malas, yaitu selalu menebak rata-rata ȳ.</p>
+  <div class="cb" data-lang="text" data-file="Rumus R²">
+<script type="text/plain">
+R² = 1 − Σ(y − ŷ)² / Σ(y − ȳ)²
+</script>
+  </div>
+  <!-- Visual: r2 (SVG inline; ikut tema lewat class di widgets.css) -->
+  <figure class="fig">
+    <div class="fig-pair"><svg viewBox="0 0 330 282" role="img" aria-label="Tebak rata-rata saja: garis datar di 7,2 cacat. Residual ke garis itu panjang, jumlah kuadratnya 99,6."><path class="ax" d="M50 30V252H310"/><text x="180" y="16" text-anchor="middle" class="b">Tebak rata-rata saja</text><path class="s2-ln" d="M50 137.8H310"/><text x="308" y="153.8" text-anchor="end" class="sm b">ȳ = 7,2</text><text x="58" y="42" class="sm b">Σ(y − ȳ)² = 99,6</text><path class="res" d="M254.3 93.4V137.8"/><path class="res" d="M180 172.7V137.8"/><path class="res" d="M142.9 156.9V137.8"/><path class="res" d="M105.7 204.4V137.8"/><path class="res" d="M180 156.9V137.8"/><path class="res" d="M68.6 188.6V137.8"/><path class="res" d="M105.7 172.7V137.8"/><path class="res" d="M217.1 109.3V137.8"/><path class="res" d="M254.3 77.6V137.8"/><path class="res" d="M291.4 45.9V137.8"/><circle class="s1 pt" cx="254.3" cy="93.4" r="4.5"/><circle class="s1 pt" cx="180" cy="172.7" r="4.5"/><circle class="s1 pt" cx="142.9" cy="156.9" r="4.5"/><circle class="s1 pt" cx="105.7" cy="204.4" r="4.5"/><circle class="s1 pt" cx="180" cy="156.9" r="4.5"/><circle class="s1 pt" cx="68.6" cy="188.6" r="4.5"/><circle class="s1 pt" cx="105.7" cy="172.7" r="4.5"/><circle class="s1 pt" cx="217.1" cy="109.3" r="4.5"/><circle class="s1 pt" cx="254.3" cy="77.6" r="4.5"/><circle class="s1 pt" cx="291.4" cy="45.9" r="4.5"/><text x="180" y="272" text-anchor="middle" class="mut sm">Suhu (°C) →</text></svg><div class="fig-arrow" aria-hidden="true">vs <span class="h">→</span><span class="v">↓</span></div><svg viewBox="0 0 330 282" role="img" aria-label="Garis regresi: residual ke garis jauh lebih pendek, jumlah kuadratnya 12,5."><path class="ax" d="M50 30V252H310"/><text x="180" y="16" text-anchor="middle" class="b">Garis regresi</text><path class="acc-ln" d="M57.4 219.2L302.6 56.4"/><text x="58" y="42" class="sm b">Σ(y − ŷ)² = 12,5</text><path class="res" d="M254.3 93.4V88.5"/><path class="res" d="M180 172.7V137.8"/><path class="res" d="M142.9 156.9V162.5"/><path class="res" d="M105.7 204.4V187.2"/><path class="res" d="M180 156.9V137.8"/><path class="res" d="M68.6 188.6V211.8"/><path class="res" d="M105.7 172.7V187.2"/><path class="res" d="M217.1 109.3V113.2"/><path class="res" d="M254.3 77.6V88.5"/><path class="res" d="M291.4 45.9V63.8"/><circle class="s1 pt" cx="254.3" cy="93.4" r="4.5"/><circle class="s1 pt" cx="180" cy="172.7" r="4.5"/><circle class="s1 pt" cx="142.9" cy="156.9" r="4.5"/><circle class="s1 pt" cx="105.7" cy="204.4" r="4.5"/><circle class="s1 pt" cx="180" cy="156.9" r="4.5"/><circle class="s1 pt" cx="68.6" cy="188.6" r="4.5"/><circle class="s1 pt" cx="105.7" cy="172.7" r="4.5"/><circle class="s1 pt" cx="217.1" cy="109.3" r="4.5"/><circle class="s1 pt" cx="254.3" cy="77.6" r="4.5"/><circle class="s1 pt" cx="291.4" cy="45.9" r="4.5"/><text x="180" y="272" text-anchor="middle" class="mut sm">Suhu (°C) →</text></svg></div>
+    <figcaption>R² = 1 − 12,5 / 99,6 ≈ 0,87. Garis regresi menghapus sekitar 87% kesalahan tebakan rata-rata.</figcaption>
+  </figure>
+  <p>Untuk data suhu, menebak "7,2 cacat setiap hari" menghasilkan Σ(y − ȳ)² = 99,6, sedangkan garis regresi menghasilkan Σ(y − ŷ)² = 12,5. Jadi R² = 1 − 12,5 / 99,6 ≈ <b>0,87</b>: garis regresi menjelaskan sekitar <b>87% variasi</b> jumlah cacat. Dengan satu outlier, R² turun menjadi <b>0,46</b>.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Nilai R²</th><th>Artinya</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Semua titik tepat di garis.</td></tr>
+        <tr><td>Mendekati 0</td><td>Model tidak lebih baik dari menebak rata-rata.</td></tr>
+        <tr><td>Negatif</td><td>Model <b>lebih buruk</b> dari menebak rata-rata. Bisa terjadi di data uji (A6).</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout warn">
+    <span class="callout-label">R² tinggi tidak membuktikan sebab-akibat</span>
+    <p>R² 0,87 berarti suhu dan jumlah cacat bergerak bersama, bukan bahwa suhu <b>menyebabkan</b> cacat. Bisa jadi ada faktor ketiga: hari panas mungkin juga hari yang lembap, atau hari gudang paling sibuk sehingga barang lebih sering dipindah. Untuk membuktikan sebab, perlu eksperimen (suhu diatur sengaja, faktor lain dijaga sama).</p>
+  </div>
+  <p><b>Dua metrik lain di slide.</b> <b>MAPE</b> (<i>Mean Absolute Percentage Error</i>) adalah MAE versi persen: setiap |residual| dibagi nilai aslinya. <b>MPE</b> (<i>Mean Percentage Error</i>) sama dengan MAPE tapi tanpa nilai mutlak, jadi tandanya menunjukkan arah kesalahan.</p>
+  <div class="cb" data-lang="text" data-file="Rumus MAPE dan MPE">
+<script type="text/plain">
+MAPE = (100% / n) · Σ |(y − ŷ) / y|
+MPE  = (100% / n) · Σ (y − ŷ) / y
+</script>
+  </div>
+  <p>Untuk data suhu, MAPE = 18,2% dan MPE = −2,5%. Dengan residual y − ŷ, <b>MPE negatif berarti model rata-rata menebak terlalu besar</b> (overestimate), dan MPE positif berarti terlalu kecil (underestimate).</p>
+  <div class="callout">
+    <span class="callout-label">MAPE membengkak saat nilai asli kecil</span>
+    <p>Di data suhu, hari 4 (3 cacat) meleset 1,09 barang, tapi itu sudah 36%. Kalau ada nilai asli 0, MAPE tidak bisa dihitung sama sekali. Di praktik nanti kita memakai MAE, MSE, RMSE, dan R².</p>
+  </div>
+  <div class="callout quiz">
+    <span class="callout-label">Coba jawab</span>
+    <p>Model A punya MAE 1,0 jam dan RMSE 1,1 jam. Model B punya MAE 1,0 jam dan RMSE 2,5 jam. Apa beda pola kesalahan keduanya?</p>
+    <details class="answer">
+      <summary>Lihat jawaban</summary>
+      <p>Rata-rata meleset keduanya sama, 1 jam. Di model A, RMSE hampir sama dengan MAE, jadi kesalahannya kira-kira sama besar di semua tiket. Di model B, RMSE jauh lebih besar, jadi kebanyakan kesalahannya kecil tapi ada <b>beberapa tiket yang meleset sangat jauh</b>, karena kuadrat memberi bobot besar pada kesalahan besar.</p>
+    </details>
+  </div>
+</section>
+
+<!-- A5 -->
+<section class="block" id="a5">
+  <div class="block-head">
+    <div class="block-num">A5</div>
+    <div class="block-title">
+      <h2>Regresi linier berganda dan fitur kategorik</h2>
+      <div class="chips"><span class="chip">±4 menit</span><span class="chip">multiple linear regression</span><span class="chip">koefisien</span><span class="chip">dummy</span></div>
+    </div>
+  </div>
+  <p>Lama penyelesaian tiket tidak hanya bergantung pada antrean. Jumlah teknisi yang bertugas dan prioritas tiket juga berpengaruh. Kalau fiturnya lebih dari satu, namanya <b>regresi linier berganda</b> (<i>multiple linear regression</i>):</p>
+  <div class="cb" data-lang="text" data-file="Regresi linier berganda">
+<script type="text/plain">
+ŷ = a + b₁·x₁ + b₂·x₂ + … + bₖ·xₖ
+</script>
+  </div>
+  <p>Setiap fitur punya koefisien b sendiri. Cara membacanya: <b>bᵢ = perubahan ŷ kalau xᵢ naik 1, sementara fitur lain tetap</b>. Misalnya model menghasilkan</p>
+  <div class="cb" data-lang="text" data-file="Contoh model berganda">
+<script type="text/plain">
+Durasi = 7 + 0,5·Antrean − 0,7·Teknisi
+</script>
+  </div>
+  <p>Artinya: dengan jumlah teknisi yang sama, setiap tambahan 1 tiket di antrean menambah sekitar 0,5 jam. Dengan antrean yang sama, setiap tambahan 1 teknisi mengurangi sekitar 0,7 jam.</p>
+  <p><b>Bagaimana dengan Prioritas, yang isinya teks (Rendah, Sedang, Tinggi)?</b> Model hanya bisa mengalikan angka, jadi kolom kategorik diubah menjadi kolom-kolom 0/1 yang disebut <b>dummy variable</b>.</p>
+  <!-- Visual: dummy (SVG inline; ikut tema lewat class di widgets.css) -->
+  <figure class="fig">
+    <svg class="v-wide" viewBox="0 0 640 184" role="img" aria-label="Kolom Prioritas berisi Rendah, Sedang, Tinggi diubah dengan get_dummies drop_first True menjadi dua kolom Prioritas_Sedang dan Prioritas_Tinggi. Rendah menjadi 0 dan 0, Sedang menjadi 1 dan 0, Tinggi menjadi 0 dan 1. Rendah adalah kategori acuan."><defs><marker id="ah-r7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10Z"/></marker></defs><rect class="box-acc" x="20" y="30" width="120" height="30"/><text x="80" y="50" text-anchor="middle" class="sm b">Prioritas</text><rect class="box" x="20" y="60" width="120" height="30"/><text x="80" y="80" text-anchor="middle" class="b">Rendah</text><rect class="box" x="20" y="90" width="120" height="30"/><text x="80" y="110" text-anchor="middle">Sedang</text><rect class="box" x="20" y="120" width="120" height="30"/><text x="80" y="140" text-anchor="middle">Tinggi</text><path class="ln" d="M160 90H300" marker-end="url(#ah-r7)"/><text x="230" y="80" text-anchor="middle" class="sm b">get_dummies</text><text x="230" y="108" text-anchor="middle" class="sm mut">drop_first=True</text><rect class="box-acc" x="320" y="30" width="150" height="30"/><text x="395" y="50" text-anchor="middle" class="sm b">Prioritas_Sedang</text><rect class="box" x="320" y="60" width="150" height="30"/><text x="395" y="80" text-anchor="middle" class="b">0</text><rect class="box" x="320" y="90" width="150" height="30"/><text x="395" y="110" text-anchor="middle">1</text><rect class="box" x="320" y="120" width="150" height="30"/><text x="395" y="140" text-anchor="middle">0</text><rect class="box-acc" x="470" y="30" width="150" height="30"/><text x="545" y="50" text-anchor="middle" class="sm b">Prioritas_Tinggi</text><rect class="box" x="470" y="60" width="150" height="30"/><text x="545" y="80" text-anchor="middle" class="b">0</text><rect class="box" x="470" y="90" width="150" height="30"/><text x="545" y="110" text-anchor="middle">0</text><rect class="box" x="470" y="120" width="150" height="30"/><text x="545" y="140" text-anchor="middle">1</text><text x="320" y="172" class="sm mut">Baris tebal: Rendah = kedua kolom 0 (kategori acuan)</text></svg><svg class="v-tall" viewBox="0 0 360 378" role="img" aria-label="Kolom Prioritas berisi Rendah, Sedang, Tinggi diubah dengan get_dummies drop_first True menjadi dua kolom Prioritas_Sedang dan Prioritas_Tinggi. Rendah menjadi 0 dan 0, Sedang menjadi 1 dan 0, Tinggi menjadi 0 dan 1. Rendah adalah kategori acuan."><defs><marker id="ah-r7t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10Z"/></marker></defs><rect class="box-acc" x="110" y="8" width="140" height="30"/><text x="180" y="28" text-anchor="middle" class="sm b">Prioritas</text><rect class="box" x="110" y="38" width="140" height="30"/><text x="180" y="58" text-anchor="middle" class="b">Rendah</text><rect class="box" x="110" y="68" width="140" height="30"/><text x="180" y="88" text-anchor="middle">Sedang</text><rect class="box" x="110" y="98" width="140" height="30"/><text x="180" y="118" text-anchor="middle">Tinggi</text><path class="ln" d="M180 136V196" marker-end="url(#ah-r7t)"/><text x="192" y="162" class="sm b">get_dummies</text><text x="192" y="180" class="sm mut">drop_first=True</text><rect class="box-acc" x="30" y="206" width="150" height="30"/><text x="105" y="226" text-anchor="middle" class="sm b">Prioritas_Sedang</text><rect class="box" x="30" y="236" width="150" height="30"/><text x="105" y="256" text-anchor="middle" class="b">0</text><rect class="box" x="30" y="266" width="150" height="30"/><text x="105" y="286" text-anchor="middle">1</text><rect class="box" x="30" y="296" width="150" height="30"/><text x="105" y="316" text-anchor="middle">0</text><rect class="box-acc" x="180" y="206" width="150" height="30"/><text x="255" y="226" text-anchor="middle" class="sm b">Prioritas_Tinggi</text><rect class="box" x="180" y="236" width="150" height="30"/><text x="255" y="256" text-anchor="middle" class="b">0</text><rect class="box" x="180" y="266" width="150" height="30"/><text x="255" y="286" text-anchor="middle">0</text><rect class="box" x="180" y="296" width="150" height="30"/><text x="255" y="316" text-anchor="middle">1</text><text x="30" y="350" class="sm mut">Baris tebal: Rendah = kedua kolom 0</text><text x="30" y="368" class="sm mut">(kategori acuan)</text></svg>
+    <figcaption>Tiga kategori cukup diwakili dua kolom 0/1. Kategori acuan adalah yang kedua kolomnya 0.</figcaption>
+  </figure>
+  <ul>
+    <li>Cukup <b>dua</b> kolom untuk tiga kategori. Kalau Prioritas_Sedang = 0 dan Prioritas_Tinggi = 0, tiketnya pasti Rendah. Kategori yang tidak punya kolom sendiri disebut <b>kategori acuan</b>.</li>
+    <li>Koefisien Prioritas_Tinggi dibaca <b>dibanding Rendah</b>. Misalnya −4 berarti tiket Tinggi diperkirakan selesai 4 jam lebih cepat daripada tiket Rendah dengan antrean dan jumlah teknisi yang sama.</li>
+  </ul>
+  <div class="callout">
+    <span class="callout-label">Kenapa tidak diganti angka 1, 2, 3 saja?</span>
+    <p>Angka 1, 2, 3 memaksa model menganggap jarak Rendah ke Sedang sama persis dengan Sedang ke Tinggi, dan efeknya harus searah. Dummy membiarkan setiap kategori punya efeknya sendiri. Kamu bisa membandingkan keduanya di Tantangan tambahan.</p>
+  </div>
+  <div class="callout quiz">
+    <span class="callout-label">Coba jawab</span>
+    <p>Model: Durasi = 7 + 0,5·Antrean − 0,7·Teknisi − 2·Prioritas_Sedang − 4·Prioritas_Tinggi. Berapa perkiraan durasi tiket dengan antrean 10, teknisi 4, prioritas Sedang?</p>
+    <details class="answer">
+      <summary>Lihat jawaban</summary>
+      <p>7 + 0,5 × 10 − 0,7 × 4 − 2 × 1 − 4 × 0 = 7 + 5 − 2,8 − 2 = <b>7,2 jam</b>.</p>
+    </details>
+  </div>
+</section>
+
+<!-- A6 -->
+<section class="block" id="a6">
+  <div class="block-head">
+    <div class="block-num">A6</div>
+    <div class="block-title">
+      <h2>Data latih dan data uji</h2>
+      <div class="chips"><span class="chip">±3 menit</span><span class="chip">train/test split</span><span class="chip">generalisasi</span><span class="chip">overfitting</span></div>
+    </div>
+  </div>
+  <p>Tujuan model adalah menebak tiket <b>baru</b> yang belum pernah dilihatnya. Kalau model dinilai dengan data yang sama yang dipakai untuk melatihnya, nilainya bisa terlalu bagus, seperti ujian yang soalnya persis sama dengan soal latihan.</p>
+  <p>Karena itu data dibagi dua:</p>
+  <!-- Visual: split (SVG inline; ikut tema lewat class di widgets.css) -->
+  <figure class="fig">
+    <svg class="v-wide" viewBox="0 0 760 176" role="img" aria-label="Tiga ratus tiket diacak lalu dibagi dua. Data latih 80 persen, 240 tiket, dipakai fit untuk mencari a dan b. Data uji 20 persen, 60 tiket, disimpan dan hanya dipakai untuk menghitung MAE, RMSE, dan R kuadrat."><defs><marker id="ah-r8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10Z"/></marker></defs><text x="30" y="18" class="sm mut">300 tiket diacak (1 simbol = 10 tiket)</text><rect class="s2 pt" x="34.5" y="32.5" width="11" height="11"/><circle class="s1 pt" cx="63.5" cy="38" r="6"/><circle class="s1 pt" cx="87" cy="38" r="6"/><rect class="s2 pt" x="105" y="32.5" width="11" height="11"/><circle class="s1 pt" cx="134" cy="38" r="6"/><circle class="s1 pt" cx="157.5" cy="38" r="6"/><circle class="s1 pt" cx="181" cy="38" r="6"/><rect class="s2 pt" x="199" y="32.5" width="11" height="11"/><rect class="s2 pt" x="222.5" y="32.5" width="11" height="11"/><circle class="s1 pt" cx="251.5" cy="38" r="6"/><circle class="s1 pt" cx="275" cy="38" r="6"/><circle class="s1 pt" cx="298.5" cy="38" r="6"/><circle class="s1 pt" cx="322" cy="38" r="6"/><circle class="s1 pt" cx="345.5" cy="38" r="6"/><circle class="s1 pt" cx="369" cy="38" r="6"/><circle class="s1 pt" cx="392.5" cy="38" r="6"/><circle class="s1 pt" cx="416" cy="38" r="6"/><circle class="s1 pt" cx="439.5" cy="38" r="6"/><circle class="s1 pt" cx="463" cy="38" r="6"/><circle class="s1 pt" cx="486.5" cy="38" r="6"/><rect class="s2 pt" x="504.5" y="32.5" width="11" height="11"/><circle class="s1 pt" cx="533.5" cy="38" r="6"/><circle class="s1 pt" cx="557" cy="38" r="6"/><rect class="s2 pt" x="575" y="32.5" width="11" height="11"/><circle class="s1 pt" cx="604" cy="38" r="6"/><circle class="s1 pt" cx="627.5" cy="38" r="6"/><circle class="s1 pt" cx="651" cy="38" r="6"/><circle class="s1 pt" cx="674.5" cy="38" r="6"/><circle class="s1 pt" cx="698" cy="38" r="6"/><circle class="s1 pt" cx="721.5" cy="38" r="6"/><rect class="box" x="30" y="70" width="440" height="96" rx="10"/><circle class="s1 pt" cx="50" cy="96" r="6"/><text x="64" y="101" class="b">Data latih · 80% · 240 tiket</text><text x="50" y="124" class="sm">dipakai fit(): mencari a dan b</text><text x="50" y="146" class="sm mut">model belajar hanya dari sini</text><rect class="box-acc" x="540" y="70" width="200" height="96" rx="10"/><rect class="s2 pt" x="554.5" y="90.5" width="11" height="11"/><text x="574" y="101" class="b">Data uji · 20%</text><text x="560" y="124" class="sm">60 tiket, hanya untuk</text><text x="560" y="146" class="sm b">menilai: MAE, RMSE, R²</text><path class="ln" d="M470 118H534" marker-end="url(#ah-r8)"/><text x="502" y="110" text-anchor="middle" class="sm b">model</text></svg><svg class="v-tall" viewBox="0 0 360 334" role="img" aria-label="Tiga ratus tiket diacak lalu dibagi dua. Data latih 80 persen, 240 tiket, dipakai fit untuk mencari a dan b. Data uji 20 persen, 60 tiket, disimpan dan hanya dipakai untuk menghitung MAE, RMSE, dan R kuadrat."><defs><marker id="ah-r8t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10Z"/></marker></defs><text x="20" y="16" class="sm mut">300 tiket diacak (1 simbol = 10 tiket)</text><rect class="s2 pt" x="24.5" y="30.5" width="11" height="11"/><circle class="s1 pt" cx="51.5" cy="36" r="6"/><circle class="s1 pt" cx="73" cy="36" r="6"/><rect class="s2 pt" x="89" y="30.5" width="11" height="11"/><circle class="s1 pt" cx="116" cy="36" r="6"/><circle class="s1 pt" cx="137.5" cy="36" r="6"/><circle class="s1 pt" cx="159" cy="36" r="6"/><rect class="s2 pt" x="175" y="30.5" width="11" height="11"/><rect class="s2 pt" x="196.5" y="30.5" width="11" height="11"/><circle class="s1 pt" cx="223.5" cy="36" r="6"/><circle class="s1 pt" cx="245" cy="36" r="6"/><circle class="s1 pt" cx="266.5" cy="36" r="6"/><circle class="s1 pt" cx="288" cy="36" r="6"/><circle class="s1 pt" cx="309.5" cy="36" r="6"/><circle class="s1 pt" cx="331" cy="36" r="6"/><circle class="s1 pt" cx="30" cy="60" r="6"/><circle class="s1 pt" cx="51.5" cy="60" r="6"/><circle class="s1 pt" cx="73" cy="60" r="6"/><circle class="s1 pt" cx="94.5" cy="60" r="6"/><circle class="s1 pt" cx="116" cy="60" r="6"/><rect class="s2 pt" x="132" y="54.5" width="11" height="11"/><circle class="s1 pt" cx="159" cy="60" r="6"/><circle class="s1 pt" cx="180.5" cy="60" r="6"/><rect class="s2 pt" x="196.5" y="54.5" width="11" height="11"/><circle class="s1 pt" cx="223.5" cy="60" r="6"/><circle class="s1 pt" cx="245" cy="60" r="6"/><circle class="s1 pt" cx="266.5" cy="60" r="6"/><circle class="s1 pt" cx="288" cy="60" r="6"/><circle class="s1 pt" cx="309.5" cy="60" r="6"/><circle class="s1 pt" cx="331" cy="60" r="6"/><rect class="box" x="20" y="96" width="320" height="96" rx="10"/><circle class="s1 pt" cx="40" cy="122" r="6"/><text x="54" y="127" class="b">Data latih · 80% · 240 tiket</text><text x="40" y="150" class="sm">dipakai fit(): mencari a dan b</text><text x="40" y="172" class="sm mut">model belajar hanya dari sini</text><path class="ln" d="M180 192V230" marker-end="url(#ah-r8t)"/><text x="192" y="216" class="sm b">model</text><rect class="box-acc" x="20" y="236" width="320" height="90" rx="10"/><rect class="s2 pt" x="34.5" y="256.5" width="11" height="11"/><text x="54" y="267" class="b">Data uji · 20% · 60 tiket</text><text x="40" y="290" class="sm">hanya untuk menilai:</text><text x="40" y="310" class="sm b">MAE, RMSE, R²</text></svg>
+    <figcaption>Model belajar dari data latih, lalu dinilai dengan data uji yang belum pernah dilihatnya.</figcaption>
+  </figure>
+  <ul>
+    <li><b>Data latih</b> (biasanya 70–80%): dipakai <code>fit</code> untuk mencari koefisien.</li>
+    <li><b>Data uji</b> (20–30%): tidak boleh disentuh saat melatih. Hanya dipakai untuk menghitung metrik.</li>
+  </ul>
+  <div class="callout concept">
+    <span class="callout-label">Metrik yang dilaporkan adalah metrik di data uji</span>
+    <p>Hanya data uji yang mewakili tiket masa depan. Kalau metrik latih jauh lebih bagus daripada metrik uji, model terlalu "menghafal" data latih. Gejala ini disebut <b>overfitting</b>, dan dibahas lebih dalam di materi validasi model.</p>
+  </div>
+  <div class="callout quiz">
+    <span class="callout-label">Coba jawab</span>
+    <p>Sebuah model punya R² 0,95 di data latih tapi hanya 0,40 di data uji. Angka mana yang kamu laporkan ke kepala helpdesk, dan apa artinya?</p>
+    <details class="answer">
+      <summary>Lihat jawaban</summary>
+      <p>Laporkan <b>0,40</b>, karena itulah gambaran performa pada tiket baru. Selisih yang besar menunjukkan model terlalu menyesuaikan diri dengan data latih (overfitting), sehingga tebakannya untuk tiket baru jauh kurang bagus daripada yang terlihat di data latih.</p>
+    </details>
+  </div>
+</section>
+
+<!-- ============================== BAGIAN B ============================== -->
+<div class="part" id="bagian-b">
+  <div class="part-label">Bagian B · ±65 menit · 10 langkah</div>
+  <h2>Memprediksi lama penyelesaian tiket di Google Colab</h2>
+  <p>Sekarang kamu mengerjakan permintaan kepala helpdesk di cerita A1, memakai data 300 tiket yang sudah selesai. Ikuti langkahnya bersama-sama, dan ketik setiap kode sendiri di sel template.</p>
+</div>
+
+  <div class="callout">
+    <span class="callout-label">Angka di layarmu boleh sedikit berbeda</span>
+    <p>Angka di modul ini dihasilkan scikit-learn 1.9.1. Versi di Colab bisa berbeda, sehingga desimal terakhir bisa berbeda. Yang penting polanya sama.</p>
+  </div>
+<!-- Langkah 1 -->
+<section class="block step" id="langkah-1" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>1</span></div>
+    <div class="block-title">
+      <h2>Checkpoint: buka template dan simpan salinannya</h2>
+      <div class="chips"><span class="chip">±5 menit</span><span class="chip">Open in Colab</span><span class="chip">Save a copy in Drive</span></div>
+    </div>
+  </div>
+  <p>Template notebook berisi judul setiap langkah dan sel kosong bertanda <code># TODO</code>. Kalau kamu lupa menyimpan salinannya, semua yang kamu ketik akan hilang saat tab ditutup.</p>
+  <div class="colab-row">
+    <a class="colab-btn" href="https://colab.research.google.com/github/reshameir/modul-praktis-data-mining/blob/main/notebooks/regresi-praktik.ipynb" target="_blank" rel="noopener">▶ Open in Colab</a>
+    <small>Terbuka di tab baru. Butuh login akun Google.</small>
+  </div>
+  <ul class="checklist">
+    <li><label><input type="checkbox" id="cek-1"><span>Klik tombol <b>Open in Colab</b>. Notebook "Praktik Regresi Linier · Tiket Helpdesk" terbuka.</span></label></li>
+    <li><label><input type="checkbox" id="cek-2"><span>Pilih menu <b>File → Save a copy in Drive</b>. Tab baru terbuka dengan judul diawali "Copy of". Kerjakan di tab ini.</span></label></li>
+    <li><label><input type="checkbox" id="cek-3"><span>Jalankan sel pertama (sel judul tidak perlu dijalankan). Tidak ada pesan error berwarna merah.</span></label></li>
+  </ul>
+  <p><b>Hasil yang seharusnya terlihat:</b> salinan notebook di Google Drive-mu, siap diisi.</p>
+</section>
+
+<!-- Langkah 2 -->
+<section class="block step" id="langkah-2" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>2</span></div>
+    <div class="block-title">
+      <h2>Muat data tiket</h2>
+      <div class="chips"><span class="chip">±5 menit</span><span class="chip">pandas</span><span class="chip">read_csv</span><span class="chip">value_counts</span></div>
+    </div>
+  </div>
+  <p>Data diambil langsung dari internet, jadi kamu tidak perlu mengunggah file apa pun.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 2" data-copy="off">
+<script type="text/plain">
+import pandas as pd
+
+URL = "https://raw.githubusercontent.com/reshameir/modul-praktis-data-mining/main/public/data/tiket-helpdesk.csv"
+df = pd.read_csv(URL)
+df.head()
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>URL = "..."</code></td><td>Alamat file CSV. Disimpan di variabel supaya mudah diganti.</td></tr>
+        <tr><td><code>pd.read_csv(URL)</code></td><td>Membaca CSV menjadi tabel (DataFrame) bernama <code>df</code>.</td></tr>
+        <tr><td><code>df.head()</code></td><td>Menampilkan 5 baris pertama untuk mengecek isinya.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Lalu lihat ringkasan angkanya dan isi kolom Prioritas:</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 2" data-note="Sel baru di bawahnya" data-copy="off">
+<script type="text/plain">
+df.describe().round(1)
+</script>
+  </div>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 2" data-note="Sel baru di bawahnya" data-copy="off">
+<script type="text/plain">
+df["Prioritas"].value_counts()
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Kolom</th><th>Isi</th></tr></thead>
+      <tbody>
+        <tr><td><code>Antrean</code></td><td>Jumlah tiket lain yang masih terbuka saat tiket ini masuk.</td></tr>
+        <tr><td><code>Teknisi</code></td><td>Jumlah teknisi yang bertugas pada shift itu (2–6 orang).</td></tr>
+        <tr><td><code>Prioritas</code></td><td>Rendah, Sedang, atau Tinggi. Kolom teks, jadi tidak muncul di <code>describe</code>.</td></tr>
+        <tr><td><code>Durasi</code></td><td><b>Target:</b> lama dari tiket masuk sampai selesai, dalam jam.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b> <code>count</code> = 300 untuk Antrean, Teknisi, dan Durasi. Rata-rata Durasi <b>8,0 jam</b>, tapi rentangnya 0,3 sampai 25,6 jam: janji "8 jam" memang sering meleset. Prioritas terdiri dari 119 Sedang, 115 Rendah, dan 66 Tinggi.</p>
+</section>
+
+<!-- Langkah 3 -->
+<section class="block step" id="langkah-3" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>3</span></div>
+    <div class="block-title">
+      <h2>Lihat hubungan tiap fitur dengan durasi</h2>
+      <div class="chips"><span class="chip">±7 menit</span><span class="chip">scatter plot</span><span class="chip">boxplot</span><span class="chip">korelasi</span></div>
+    </div>
+  </div>
+  <p>Sebelum melatih model, cek dulu apakah hubungannya memang lurus (asumsi 1 di A3). Untuk fitur angka pakai scatter plot, untuk fitur kategorik pakai boxplot.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 3" data-copy="off">
+<script type="text/plain">
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(1, 3, figsize=(14, 4))
+
+ax[0].scatter(df["Antrean"], df["Durasi"], s=12, alpha=0.6)
+ax[0].set_xlabel("Antrean (tiket)")
+ax[0].set_ylabel("Durasi (jam)")
+
+ax[1].scatter(df["Teknisi"], df["Durasi"], s=12, alpha=0.6)
+ax[1].set_xlabel("Teknisi bertugas (orang)")
+
+urutan = ["Rendah", "Sedang", "Tinggi"]
+ax[2].boxplot([df.loc[df["Prioritas"] == p, "Durasi"] for p in urutan])
+ax[2].set_xticks([1, 2, 3], urutan)
+ax[2].set_xlabel("Prioritas")
+
+plt.tight_layout()
+plt.show()
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>plt.subplots(1, 3, ...)</code></td><td>Membuat 3 grafik berdampingan: <code>ax[0]</code>, <code>ax[1]</code>, <code>ax[2]</code>.</td></tr>
+        <tr><td><code>ax[0].scatter(...)</code></td><td>Scatter Antrean vs Durasi. <code>alpha=0.6</code> membuat titik yang bertumpuk tetap terlihat.</td></tr>
+        <tr><td><code>df.loc[df["Prioritas"] == p, "Durasi"]</code></td><td>Ambil Durasi untuk satu prioritas saja.</td></tr>
+        <tr><td><code>ax[2].boxplot([...])</code></td><td>Satu kotak per prioritas: garis tengah = median, kotak = 50% data di tengah.</td></tr>
+        <tr><td><code>set_xticks([1, 2, 3], urutan)</code></td><td>Memberi nama Rendah, Sedang, Tinggi di bawah kotak.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Lalu lihat korelasi antar kolom angka:</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 3" data-note="Sel baru di bawahnya" data-copy="off">
+<script type="text/plain">
+df[["Antrean", "Teknisi", "Durasi"]].corr().round(2)
+</script>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b></p>
+  <ul>
+    <li>Scatter Antrean naik dari kiri bawah ke kanan atas: makin panjang antrean, makin lama tiket selesai. Korelasinya <b>0,62</b>.</li>
+    <li>Teknisi menunjukkan kecenderungan turun yang lemah (korelasi <b>−0,25</b>).</li>
+    <li>Boxplot: median Rendah paling tinggi dan Tinggi paling rendah. Tiket prioritas tinggi didahulukan.</li>
+    <li>Ada beberapa titik yang jauh di atas gerombolan (durasi 16–26 jam). Ingat titik-titik ini untuk Langkah 5 dan 8.</li>
+  </ul>
+</section>
+
+<!-- Langkah 4 -->
+<section class="block step" id="langkah-4" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>4</span></div>
+    <div class="block-title">
+      <h2>Regresi linier sederhana</h2>
+      <div class="chips"><span class="chip">±8 menit</span><span class="chip">LinearRegression</span><span class="chip">fit</span><span class="chip">intercept_</span><span class="chip">coef_</span></div>
+    </div>
+  </div>
+  <p>Mulai dari satu fitur yang paling kuat: Antrean. Di langkah ini model dilatih dengan <b>semua</b> data, sama seperti hitungan di Excel.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 4" data-copy="off">
+<script type="text/plain">
+from sklearn.linear_model import LinearRegression
+
+X1 = df[["Antrean"]]
+y = df["Durasi"]
+
+model = LinearRegression()
+model.fit(X1, y)
+
+print("a (intercept):", round(model.intercept_, 3))
+print("b (slope)    :", round(model.coef_[0], 3))
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>df[["Antrean"]]</code></td><td>Fitur. <b>Dua pasang kurung siku</b> menghasilkan tabel (2D), karena scikit-learn selalu meminta fitur dalam bentuk tabel, walaupun kolomnya hanya satu.</td></tr>
+        <tr><td><code>df["Durasi"]</code></td><td>Target. Satu pasang kurung siku: satu kolom (1D).</td></tr>
+        <tr><td><code>LinearRegression()</code></td><td>Model regresi linier dengan metode least squares (A3).</td></tr>
+        <tr><td><code>model.fit(X1, y)</code></td><td>Mencari a dan b terbaik dari data.</td></tr>
+        <tr><td><code>model.intercept_</code></td><td>Nilai a.</td></tr>
+        <tr><td><code>model.coef_[0]</code></td><td>Nilai b. <code>coef_</code> berupa daftar karena model bisa punya banyak fitur.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Gambar garisnya di atas scatter:</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 4" data-note="Sel baru di bawahnya" data-copy="off">
+<script type="text/plain">
+plt.scatter(df["Antrean"], y, s=12, alpha=0.6, label="Tiket")
+garis_x = pd.DataFrame({"Antrean": [0, 30]})
+plt.plot(garis_x["Antrean"], model.predict(garis_x), color="red", label="Garis regresi")
+plt.xlabel("Antrean (tiket)")
+plt.ylabel("Durasi (jam)")
+plt.legend()
+plt.show()
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>garis_x = pd.DataFrame(...)</code></td><td>Dua nilai antrean (0 dan 30) untuk ujung kiri dan kanan garis. Dibuat sebagai tabel dengan nama kolom yang sama seperti saat <code>fit</code>.</td></tr>
+        <tr><td><code>model.predict(garis_x)</code></td><td>Menghitung ŷ = a + b·x untuk kedua nilai itu.</td></tr>
+        <tr><td><code>plt.plot(...)</code></td><td>Menggambar garis lurus di antara kedua titik.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Terakhir, buktikan bahwa scikit-learn memakai rumus yang sama dengan A3:</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 4" data-note="Sel baru di bawahnya" data-copy="off">
+<script type="text/plain">
+x = df["Antrean"]
+b = ((x - x.mean()) * (y - y.mean())).sum() / ((x - x.mean()) ** 2).sum()
+a = y.mean() - b * x.mean()
+print("Rumus A3 → a =", round(a, 3), " b =", round(b, 3))
+</script>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b> a = <b>2,608</b> dan b = <b>0,449</b>, baik dari scikit-learn maupun dari rumus A3. Artinya setiap tambahan 1 tiket di antrean menambah sekitar 0,45 jam (±27 menit). Garis merah naik melewati tengah gerombolan titik.</p>
+  <div class="callout quiz">
+    <span class="callout-label">Coba jawab</span>
+    <p>Dengan a = 2,608 dan b = 0,449, berapa perkiraan durasi tiket yang masuk saat antrean 10 tiket?</p>
+    <details class="answer">
+      <summary>Lihat jawaban</summary>
+      <p>ŷ = 2,608 + 0,449 × 10 ≈ <b>7,1 jam</b>.</p>
+    </details>
+  </div>
+</section>
+
+<!-- Langkah 5 -->
+<section class="block step" id="langkah-5" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>5</span></div>
+    <div class="block-title">
+      <h2>Ukur performa: MAE, MSE, RMSE, R²</h2>
+      <div class="chips"><span class="chip">±7 menit</span><span class="chip">mean_absolute_error</span><span class="chip">mean_squared_error</span><span class="chip">r2_score</span></div>
+    </div>
+  </div>
+  <p>Buat satu fungsi yang menghitung keempat metrik dari A4, supaya bisa dipakai ulang di langkah berikutnya.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 5" data-copy="off">
+<script type="text/plain">
+import numpy as np
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+def evaluasi(y_asli, y_pred):
+    mse = mean_squared_error(y_asli, y_pred)
+    return pd.Series({
+        "MAE": mean_absolute_error(y_asli, y_pred),
+        "MSE": mse,
+        "RMSE": np.sqrt(mse),
+        "R2": r2_score(y_asli, y_pred),
+    }).round(3)
+
+y_pred = model.predict(X1)
+evaluasi(y, y_pred)
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>def evaluasi(y_asli, y_pred):</code></td><td>Fungsi buatan sendiri: masukkan nilai asli dan prediksi, keluar empat metrik.</td></tr>
+        <tr><td><code>mean_absolute_error</code>, <code>mean_squared_error</code>, <code>r2_score</code></td><td>Rumus MAE, MSE, dan R² dari A4, sudah disediakan scikit-learn.</td></tr>
+        <tr><td><code>np.sqrt(mse)</code></td><td>RMSE = akar MSE.</td></tr>
+        <tr><td><code>pd.Series({...}).round(3)</code></td><td>Menampilkan hasilnya sebagai daftar rapi dengan 3 desimal.</td></tr>
+        <tr><td><code>model.predict(X1)</code></td><td>Prediksi durasi untuk setiap tiket.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b></p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>MAE</th><th>MSE</th><th>RMSE</th><th>R²</th></tr></thead>
+      <tbody>
+        <tr><td>2,099</td><td>9,517</td><td>3,085</td><td>0,389</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Cara membacanya: rata-rata tebakan meleset sekitar <b>2,1 jam</b>. RMSE (3,1) jauh di atas MAE, tanda ada beberapa tiket yang meleset sangat jauh, yaitu titik-titik tinggi di Langkah 3. R² 0,389 berarti antrean saja baru menjelaskan sekitar 39% variasi durasi. Masih banyak yang belum ditangkap.</p>
+</section>
+
+<!-- Langkah 6 -->
+<section class="block step" id="langkah-6" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>6</span></div>
+    <div class="block-title">
+      <h2>Pisahkan data latih dan data uji</h2>
+      <div class="chips"><span class="chip">±7 menit</span><span class="chip">train_test_split</span><span class="chip">test_size</span><span class="chip">random_state</span></div>
+    </div>
+  </div>
+  <p>Langkah 4–5 melatih <b>dan</b> menilai model dengan data yang sama. Sesuai A6, sekarang sisihkan 20% tiket sebagai data uji.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 6" data-copy="off">
+<script type="text/plain">
+from sklearn.model_selection import train_test_split
+
+X1_latih, X1_uji, y_latih, y_uji = train_test_split(X1, y, test_size=0.2, random_state=42)
+print("Latih:", len(X1_latih), "tiket · Uji:", len(X1_uji), "tiket")
+
+model_sederhana = LinearRegression()
+model_sederhana.fit(X1_latih, y_latih)
+
+pd.DataFrame({
+    "Latih": evaluasi(y_latih, model_sederhana.predict(X1_latih)),
+    "Uji": evaluasi(y_uji, model_sederhana.predict(X1_uji)),
+})
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>train_test_split(X1, y, ...)</code></td><td>Mengacak baris lalu membaginya menjadi empat bagian: fitur latih, fitur uji, target latih, target uji.</td></tr>
+        <tr><td><code>test_size=0.2</code></td><td>20% untuk data uji (60 tiket).</td></tr>
+        <tr><td><code>random_state=42</code></td><td>Pengacakan yang sama setiap kali dijalankan, jadi hasilmu sama dengan modul.</td></tr>
+        <tr><td><code>model_sederhana.fit(X1_latih, y_latih)</code></td><td>Melatih <b>hanya</b> dengan data latih.</td></tr>
+        <tr><td><code>pd.DataFrame({"Latih": ..., "Uji": ...})</code></td><td>Tabel metrik berdampingan untuk data latih dan data uji.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b> Latih 240 tiket, Uji 60 tiket, dan tabel:</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th></th><th>Latih</th><th>Uji</th></tr></thead>
+      <tbody>
+        <tr><td>MAE</td><td>2,086</td><td>2,268</td></tr>
+        <tr><td>MSE</td><td>9,682</td><td>8,947</td></tr>
+        <tr><td>RMSE</td><td>3,112</td><td>2,991</td></tr>
+        <tr><td>R²</td><td>0,391</td><td><b>0,350</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Di data uji, MAE lebih besar dan R² lebih kecil: model sedikit lebih buruk saat menghadapi tiket yang belum pernah dilihatnya. Angka inilah yang dilaporkan, yaitu <b>R² uji 0,350</b>.</p>
+  <div class="callout">
+    <span class="callout-label">Kenapa MSE uji justru lebih kecil?</span>
+    <p>Data uji hanya 60 tiket, dan kebetulan berisi lebih sedikit tiket yang durasinya sangat panjang. MSE sangat peka terhadap tiket-tiket itu (A4), jadi bisa turun walaupun MAE naik. Untuk model linier sederhana, selisih latih dan uji memang biasanya kecil. Selisihnya jauh lebih besar pada model yang lebih rumit, seperti Decision Tree. Kebiasaan menilai di data uji tetap wajib, berapa pun selisihnya.</p>
+  </div>
+</section>
+
+<!-- Langkah 7 -->
+<section class="block step" id="langkah-7" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>7</span></div>
+    <div class="block-title">
+      <h2>Regresi linier berganda</h2>
+      <div class="chips"><span class="chip">±8 menit</span><span class="chip">get_dummies</span><span class="chip">drop_first</span><span class="chip">coef_</span></div>
+    </div>
+  </div>
+  <p>Tambahkan Teknisi dan Prioritas. Prioritas diubah dulu menjadi dummy (A5).</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 7" data-copy="off">
+<script type="text/plain">
+X = pd.get_dummies(df[["Antrean", "Teknisi", "Prioritas"]], columns=["Prioritas"], drop_first=True, dtype=int)
+X.head()
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>df[["Antrean", "Teknisi", "Prioritas"]]</code></td><td>Tiga kolom fitur.</td></tr>
+        <tr><td><code>pd.get_dummies(..., columns=["Prioritas"])</code></td><td>Mengubah kolom Prioritas menjadi kolom-kolom 0/1.</td></tr>
+        <tr><td><code>drop_first=True</code></td><td>Membuang kolom kategori pertama (Rendah) sehingga Rendah menjadi kategori acuan.</td></tr>
+        <tr><td><code>dtype=int</code></td><td>Isi kolom dummy berupa 0 dan 1, bukan True dan False.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Bagi data dengan cara yang sama, lalu latih model:</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 7" data-note="Sel baru di bawahnya" data-copy="off">
+<script type="text/plain">
+X_latih, X_uji, y_latih, y_uji = train_test_split(X, y, test_size=0.2, random_state=42)
+
+model_berganda = LinearRegression()
+model_berganda.fit(X_latih, y_latih)
+
+print("Intercept:", round(model_berganda.intercept_, 3))
+pd.Series(model_berganda.coef_, index=X.columns).round(3)
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>train_test_split(X, y, test_size=0.2, random_state=42)</code></td><td>Jumlah baris dan <code>random_state</code> sama dengan Langkah 6, jadi <b>tiket ujinya juga sama</b>. Perbandingan di Langkah 8 jadi adil.</td></tr>
+        <tr><td><code>model_berganda.fit(X_latih, y_latih)</code></td><td>Mencari satu intercept dan satu koefisien untuk setiap kolom di <code>X</code>.</td></tr>
+        <tr><td><code>pd.Series(model_berganda.coef_, index=X.columns)</code></td><td>Memasangkan setiap koefisien dengan nama kolomnya.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b> <code>X.head()</code> berisi kolom Antrean, Teknisi, Prioritas_Sedang, Prioritas_Tinggi. Model yang didapat:</p>
+  <div class="cb" data-lang="text" data-file="Model berganda yang didapat">
+<script type="text/plain">
+Durasi = 7,289 + 0,459·Antrean − 0,734·Teknisi − 2,097·Prioritas_Sedang − 4,386·Prioritas_Tinggi
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Koefisien</th><th>Cara membacanya (fitur lain tetap)</th></tr></thead>
+      <tbody>
+        <tr><td>Antrean +0,459</td><td>Setiap tambahan 1 tiket di antrean menambah ±0,46 jam.</td></tr>
+        <tr><td>Teknisi −0,734</td><td>Setiap tambahan 1 teknisi bertugas mengurangi ±0,73 jam.</td></tr>
+        <tr><td>Prioritas_Sedang −2,097</td><td>Tiket Sedang ±2,1 jam lebih cepat daripada tiket Rendah.</td></tr>
+        <tr><td>Prioritas_Tinggi −4,386</td><td>Tiket Tinggi ±4,4 jam lebih cepat daripada tiket Rendah.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Langkah 8 -->
+<section class="block step" id="langkah-8" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>8</span></div>
+    <div class="block-title">
+      <h2>Bandingkan model sederhana dan berganda</h2>
+      <div class="chips"><span class="chip">±7 menit</span><span class="chip">perbandingan model</span><span class="chip">aktual vs prediksi</span><span class="chip">plot residual</span></div>
+    </div>
+  </div>
+  <p>Bandingkan kedua model pada data uji yang sama.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 8" data-copy="off">
+<script type="text/plain">
+pred_sederhana = model_sederhana.predict(X1_uji)
+pred_berganda = model_berganda.predict(X_uji)
+
+pd.DataFrame({
+    "Sederhana": evaluasi(y_uji, pred_sederhana),
+    "Berganda": evaluasi(y_uji, pred_berganda),
+})
+</script>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b></p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th></th><th>Sederhana</th><th>Berganda</th></tr></thead>
+      <tbody>
+        <tr><td>MAE</td><td>2,268</td><td><b>1,355</b></td></tr>
+        <tr><td>MSE</td><td>8,947</td><td><b>4,357</b></td></tr>
+        <tr><td>RMSE</td><td>2,991</td><td><b>2,087</b></td></tr>
+        <tr><td>R²</td><td>0,350</td><td><b>0,683</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Dengan tiga fitur, rata-rata tebakan meleset turun dari 2,3 jam menjadi 1,4 jam, dan R² hampir dua kali lipat.</p>
+  <p>Sekarang lihat kesalahannya secara visual, dengan dua grafik: aktual vs prediksi, dan plot residual (A3).</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 8" data-note="Sel baru di bawahnya" data-copy="off">
+<script type="text/plain">
+residual = y_uji - pred_berganda
+
+fig, ax = plt.subplots(1, 2, figsize=(12, 4.5))
+
+ax[0].scatter(y_uji, pred_berganda, s=15)
+ax[0].plot([0, 26], [0, 26], "r--", label="Prediksi = asli")
+ax[0].set_xlabel("Durasi asli (jam)")
+ax[0].set_ylabel("Durasi prediksi (jam)")
+ax[0].set_title("Aktual vs prediksi (berganda)")
+ax[0].legend()
+
+ax[1].scatter(pred_berganda, residual, s=15)
+ax[1].axhline(0, color="red", linestyle="--")
+ax[1].set_xlabel("Durasi prediksi (jam)")
+ax[1].set_ylabel("Residual (jam)")
+ax[1].set_title("Plot residual (berganda)")
+
+plt.tight_layout()
+plt.show()
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>residual = y_uji - pred_berganda</code></td><td>e = y − ŷ untuk setiap tiket uji.</td></tr>
+        <tr><td><code>ax[0].plot([0, 26], [0, 26], "r--")</code></td><td>Garis diagonal: titik yang tepat di garis ini ditebak sempurna.</td></tr>
+        <tr><td><code>ax[1].axhline(0, ...)</code></td><td>Garis residual = 0 di plot residual.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b></p>
+  <ul>
+    <li>Kiri: kebanyakan titik dekat garis diagonal. Satu titik jauh di kanan bawah: tiket yang aslinya 16,4 jam tapi ditebak sekitar 4,9 jam.</li>
+    <li>Kanan: kebanyakan residual tersebar acak antara −4 dan +3 jam tanpa lengkung atau corong, jadi asumsi regresi linier cukup terpenuhi. Satu titik menyendiri di atas (residual ±11,5 jam): tiket yang sama.</li>
+  </ul>
+  <div class="callout ok">
+    <span class="callout-label">Satu tiket itulah penyebab RMSE (2,09) jauh di atas MAE (1,36)</span>
+    <p>Tiket semacam ini biasanya menunggu sesuatu dari luar helpdesk, misalnya suku cadang atau lisensi dari vendor. Fitur kita tidak memuat informasi itu, jadi model tidak mungkin menebaknya. Ini contoh nyata kalimat di A4: RMSE yang jauh di atas MAE berarti ada beberapa tebakan yang meleset sangat jauh.</p>
+  </div>
+</section>
+
+<!-- Langkah 9 -->
+<section class="block step" id="langkah-9" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>9</span></div>
+    <div class="block-title">
+      <h2>Pakai model untuk tiket baru</h2>
+      <div class="chips"><span class="chip">±6 menit</span><span class="chip">predict</span><span class="chip">interpretasi</span></div>
+    </div>
+  </div>
+  <p>Inilah jawaban untuk kepala helpdesk. Misalkan ada tiga tiket baru yang masuk:</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 9" data-copy="off">
+<script type="text/plain">
+tiket_baru = pd.DataFrame({
+    "Antrean": [20, 20, 5],
+    "Teknisi": [3, 3, 5],
+    "Prioritas_Sedang": [0, 0, 1],
+    "Prioritas_Tinggi": [1, 0, 0],
+})
+tiket_baru["Perkiraan Durasi"] = model_berganda.predict(tiket_baru).round(1)
+tiket_baru
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>pd.DataFrame({...})</code></td><td>Tiga tiket baru. Nama dan urutan kolom harus <b>sama persis</b> dengan <code>X</code> di Langkah 7.</td></tr>
+        <tr><td><code>"Prioritas_Sedang": [0, 0, 1]</code>, <code>"Prioritas_Tinggi": [1, 0, 0]</code></td><td>Tiket 1 Tinggi, tiket 2 Rendah (kedua kolom 0), tiket 3 Sedang.</td></tr>
+        <tr><td><code>model_berganda.predict(tiket_baru)</code></td><td>Perkiraan durasi setiap tiket. Dihitung sebelum kolom baru ditambahkan.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b></p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Antrean</th><th>Teknisi</th><th>Prioritas</th><th>Perkiraan Durasi</th></tr></thead>
+      <tbody>
+        <tr><td>20</td><td>3</td><td>Tinggi</td><td>9,9 jam</td></tr>
+        <tr><td>20</td><td>3</td><td>Rendah</td><td>14,3 jam</td></tr>
+        <tr><td>5</td><td>5</td><td>Sedang</td><td>3,8 jam</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Tiket 1 dan 2 sama persis kecuali prioritasnya, dan selisihnya 4,4 jam, sama dengan koefisien Prioritas_Tinggi. Saat antrean panjang dan teknisi sedikit, bahkan tiket prioritas tinggi diperkirakan melewati janji 8 jam. Helpdesk bisa memberi perkiraan yang jujur, atau menambah teknisi pada jam sibuk.</p>
+  <p><b>Coba:</b> ubah Teknisi tiket pertama dari 3 menjadi 5, lalu jalankan ulang. Perkiraannya turun sekitar 2 × 0,734 ≈ 1,5 jam, menjadi ±8,4 jam.</p>
+  <div class="callout warn">
+    <span class="callout-label">Model hanya bisa dipercaya di dalam rentang datanya</span>
+    <p>Antrean di data latih berkisar 0–29 tiket dan Teknisi 2–6 orang. Tebakan untuk antrean 60 atau 10 teknisi adalah ekstrapolasi (A2): angkanya tetap keluar, tapi tidak ada data yang mendukungnya.</p>
+  </div>
+</section>
+
+<!-- Langkah 10 -->
+<section class="block step" id="langkah-10" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>10</span></div>
+    <div class="block-title">
+      <h2>Self-check sebelum selesai</h2>
+      <div class="chips"><span class="chip">±5 menit</span></div>
+    </div>
+  </div>
+  <ul class="checklist">
+    <li><label><input type="checkbox" id="sc-1"><span>Notebook tersimpan di Drive (judul tab diawali "Copy of", bukan versi asli dari GitHub).</span></label></li>
+    <li><label><input type="checkbox" id="sc-2"><span>Semua sel bisa dijalankan berurutan dari atas tanpa error (menu <b>Runtime → Run all</b>).</span></label></li>
+    <li><label><input type="checkbox" id="sc-3"><span>Ada scatter plot fitur, garis regresi sederhana, dan grafik aktual vs prediksi + plot residual.</span></label></li>
+    <li><label><input type="checkbox" id="sc-4"><span>Kamu bisa menyebutkan R² <b>uji</b> model sederhana dan model berganda, dan model mana yang lebih baik.</span></label></li>
+    <li><label><input type="checkbox" id="sc-5"><span>Kamu bisa menjelaskan arti koefisien Teknisi dengan satu kalimat.</span></label></li>
+  </ul>
+</section>
+
+<!-- ============================== PENUTUP ============================== -->
+<section class="block" id="checklist">
+  <h2>Checklist akhir sesi</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox" id="end-1"><span>Aku bisa menjelaskan beda regresi, klasifikasi, dan clustering.</span></label></li>
+    <li><label><input type="checkbox" id="end-2"><span>Aku bisa membaca a dan b pada garis ŷ = a + bx, dan tahu bahaya ekstrapolasi.</span></label></li>
+    <li><label><input type="checkbox" id="end-3"><span>Aku tahu apa itu residual dan kenapa least squares memakai kuadrat.</span></label></li>
+    <li><label><input type="checkbox" id="end-4"><span>Aku bisa membaca MAE, MSE, RMSE, dan R², dan tahu kenapa RMSE peka terhadap outlier.</span></label></li>
+    <li><label><input type="checkbox" id="end-5"><span>Aku bisa mengubah fitur kategorik menjadi dummy dan membaca koefisiennya.</span></label></li>
+    <li><label><input type="checkbox" id="end-6"><span>Aku tahu kenapa metrik harus dihitung di data uji.</span></label></li>
+  </ul>
+  <p>Kalau semua tercentang, kamu sudah punya alur lengkap regresi linier, dari scatter plot sampai perkiraan untuk tiket baru.</p>
+</section>
+
+<section class="block" id="tantangan">
+  <h2>Tantangan tambahan (opsional)</h2>
+  <ol class="steps-list">
+    <li><b>Buang outlier.</b> Tampilkan 10 tiket dengan residual terbesar dari model berganda: <code>(y - model_berganda.predict(X)).abs().sort_values(ascending=False).head(10)</code>. Buang tiket yang residualnya lebih dari 8 jam dari <code>df</code>, lalu ulangi Langkah 7–8. Bagaimana MAE, RMSE, dan R² berubah? Apakah membuang data seperti ini selalu boleh?</li>
+    <li><b>Prioritas sebagai angka.</b> Ganti dummy dengan satu kolom angka: <code>df["Prioritas"].map({"Rendah": 1, "Sedang": 2, "Tinggi": 3})</code>. Latih ulang dan bandingkan metrik ujinya dengan model berganda. Hubungkan dengan A5.</li>
+    <li><b>Fitur mana yang paling berguna?</b> Latih model tanpa Teknisi (hanya Antrean dan Prioritas). Berapa R² ujinya? Bandingkan dengan model sederhana dan model berganda.</li>
+  </ol>
+</section>
+
+<section class="block" id="troubleshooting">
+  <h2>Troubleshooting</h2>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Masalah</th><th>Kemungkinan penyebab dan solusi</th></tr></thead>
+      <tbody>
+        <tr><td><code>HTTPError</code> atau <code>URLError</code> saat <code>read_csv</code></td><td>Koneksi internet putus atau URL salah ketik. Periksa URL huruf demi huruf, terutama bagian <code>raw.githubusercontent.com</code>, lalu jalankan ulang sel.</td></tr>
+        <tr><td>Metrik terlihat bagus, tapi dihitung dengan <code>X_latih</code> / <code>y_latih</code></td><td>Itu metrik data latih, dan terlalu optimistis. Yang dilaporkan adalah hasil <code>evaluasi(y_uji, model.predict(X_uji))</code> (A6, Langkah 6).</td></tr>
+        <tr><td>Bingung MSE jauh lebih besar dari MAE</td><td>Wajar. Satuan MSE adalah jam², jadi tidak bisa dibandingkan langsung dengan MAE. Bandingkan MAE dengan <b>RMSE</b>, atau bandingkan metrik yang sama antar model (A4).</td></tr>
+        <tr><td>R² di data uji negatif</td><td>Model lebih buruk daripada menebak rata-rata saja. Biasanya karena data uji sangat sedikit, fiturnya salah, atau model dilatih dengan kolom yang keliru. Cek ulang <code>X</code> dan pembagian datanya.</td></tr>
+        <tr><td><code>ValueError: The feature names should match those that were passed during fit</code></td><td>Nama atau urutan kolom <code>tiket_baru</code> berbeda dengan <code>X</code>. Samakan dengan <code>X.columns</code> (Langkah 9).</td></tr>
+        <tr><td><code>NameError: name 'evaluasi' is not defined</code> (atau <code>model_sederhana</code>, <code>X_uji</code>)</td><td>Sel sebelumnya belum dijalankan, atau runtime ter-reset. Jalankan ulang dari atas dengan <b>Runtime → Run all</b>.</td></tr>
+        <tr><td>Semua yang diketik hilang setelah tab ditutup</td><td>Kamu mengetik di notebook asli dari GitHub, bukan salinan. Selalu <b>File → Save a copy in Drive</b> di awal (Langkah 1).</td></tr>
+        <tr><td>Angka sedikit berbeda dari modul</td><td>Versi scikit-learn atau pandas berbeda. Selama <code>random_state=42</code> dipakai, polanya harus sama.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="block" id="kode-lengkap">
+  <h2>Kode lengkap</h2>
+  <p>Gabungan semua langkah, untuk membandingkan dengan notebook-mu. Di Colab, setiap bagian bertanda <code># Langkah</code> adalah sel tersendiri.</p>
+  <div class="cb" data-lang="python" data-file="Kode lengkap · praktik regresi linier" data-copy="off">
+<script type="text/plain">
+# Langkah 2 · Muat data tiket
+import pandas as pd
+
+URL = "https://raw.githubusercontent.com/reshameir/modul-praktis-data-mining/main/public/data/tiket-helpdesk.csv"
+df = pd.read_csv(URL)
+df.head()
+
+df.describe().round(1)
+
+df["Prioritas"].value_counts()
+
+# Langkah 3 · Lihat hubungan tiap fitur dengan durasi
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(1, 3, figsize=(14, 4))
+
+ax[0].scatter(df["Antrean"], df["Durasi"], s=12, alpha=0.6)
+ax[0].set_xlabel("Antrean (tiket)")
+ax[0].set_ylabel("Durasi (jam)")
+
+ax[1].scatter(df["Teknisi"], df["Durasi"], s=12, alpha=0.6)
+ax[1].set_xlabel("Teknisi bertugas (orang)")
+
+urutan = ["Rendah", "Sedang", "Tinggi"]
+ax[2].boxplot([df.loc[df["Prioritas"] == p, "Durasi"] for p in urutan])
+ax[2].set_xticks([1, 2, 3], urutan)
+ax[2].set_xlabel("Prioritas")
+
+plt.tight_layout()
+plt.show()
+
+df[["Antrean", "Teknisi", "Durasi"]].corr().round(2)
+
+# Langkah 4 · Regresi linier sederhana
+from sklearn.linear_model import LinearRegression
+
+X1 = df[["Antrean"]]
+y = df["Durasi"]
+
+model = LinearRegression()
+model.fit(X1, y)
+
+print("a (intercept):", round(model.intercept_, 3))
+print("b (slope)    :", round(model.coef_[0], 3))
+
+plt.scatter(df["Antrean"], y, s=12, alpha=0.6, label="Tiket")
+garis_x = pd.DataFrame({"Antrean": [0, 30]})
+plt.plot(garis_x["Antrean"], model.predict(garis_x), color="red", label="Garis regresi")
+plt.xlabel("Antrean (tiket)")
+plt.ylabel("Durasi (jam)")
+plt.legend()
+plt.show()
+
+x = df["Antrean"]
+b = ((x - x.mean()) * (y - y.mean())).sum() / ((x - x.mean()) ** 2).sum()
+a = y.mean() - b * x.mean()
+print("Rumus A3 → a =", round(a, 3), " b =", round(b, 3))
+
+# Langkah 5 · Ukur performa: MAE, MSE, RMSE, R²
+import numpy as np
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+def evaluasi(y_asli, y_pred):
+    mse = mean_squared_error(y_asli, y_pred)
+    return pd.Series({
+        "MAE": mean_absolute_error(y_asli, y_pred),
+        "MSE": mse,
+        "RMSE": np.sqrt(mse),
+        "R2": r2_score(y_asli, y_pred),
+    }).round(3)
+
+y_pred = model.predict(X1)
+evaluasi(y, y_pred)
+
+# Langkah 6 · Pisahkan data latih dan data uji
+from sklearn.model_selection import train_test_split
+
+X1_latih, X1_uji, y_latih, y_uji = train_test_split(X1, y, test_size=0.2, random_state=42)
+print("Latih:", len(X1_latih), "tiket · Uji:", len(X1_uji), "tiket")
+
+model_sederhana = LinearRegression()
+model_sederhana.fit(X1_latih, y_latih)
+
+pd.DataFrame({
+    "Latih": evaluasi(y_latih, model_sederhana.predict(X1_latih)),
+    "Uji": evaluasi(y_uji, model_sederhana.predict(X1_uji)),
+})
+
+# Langkah 7 · Regresi linier berganda
+X = pd.get_dummies(df[["Antrean", "Teknisi", "Prioritas"]], columns=["Prioritas"], drop_first=True, dtype=int)
+X.head()
+
+X_latih, X_uji, y_latih, y_uji = train_test_split(X, y, test_size=0.2, random_state=42)
+
+model_berganda = LinearRegression()
+model_berganda.fit(X_latih, y_latih)
+
+print("Intercept:", round(model_berganda.intercept_, 3))
+pd.Series(model_berganda.coef_, index=X.columns).round(3)
+
+# Langkah 8 · Bandingkan model sederhana dan berganda
+pred_sederhana = model_sederhana.predict(X1_uji)
+pred_berganda = model_berganda.predict(X_uji)
+
+pd.DataFrame({
+    "Sederhana": evaluasi(y_uji, pred_sederhana),
+    "Berganda": evaluasi(y_uji, pred_berganda),
+})
+
+residual = y_uji - pred_berganda
+
+fig, ax = plt.subplots(1, 2, figsize=(12, 4.5))
+
+ax[0].scatter(y_uji, pred_berganda, s=15)
+ax[0].plot([0, 26], [0, 26], "r--", label="Prediksi = asli")
+ax[0].set_xlabel("Durasi asli (jam)")
+ax[0].set_ylabel("Durasi prediksi (jam)")
+ax[0].set_title("Aktual vs prediksi (berganda)")
+ax[0].legend()
+
+ax[1].scatter(pred_berganda, residual, s=15)
+ax[1].axhline(0, color="red", linestyle="--")
+ax[1].set_xlabel("Durasi prediksi (jam)")
+ax[1].set_ylabel("Residual (jam)")
+ax[1].set_title("Plot residual (berganda)")
+
+plt.tight_layout()
+plt.show()
+
+# Langkah 9 · Pakai model untuk tiket baru
+tiket_baru = pd.DataFrame({
+    "Antrean": [20, 20, 5],
+    "Teknisi": [3, 3, 5],
+    "Prioritas_Sedang": [0, 0, 1],
+    "Prioritas_Tinggi": [1, 0, 0],
+})
+tiket_baru["Perkiraan Durasi"] = model_berganda.predict(tiket_baru).round(1)
+tiket_baru
+</script>
+  </div>
+  <p><i>Modul Praktis Regresi Linier · Penambangan Data (F12.76504) · Sistem Informasi · Universitas Dian Nuswantoro</i></p>
+</section>

@@ -10,9 +10,10 @@ Bedanya dengan situs modul Pemrograman Web Dasar (PWEB): modul disusun **per cas
 
 **Sumber kebenaran:** `project-brief.md` (tujuan, cakupan case, kelayakan, rekomendasi). Baca dulu.
 
-## 2. Status saat ini (2026-11-29)
+## 2. Status saat ini (2026-12-03)
 
 - **Pilot K-Means sesi 1–6 selesai.** Halaman `/kmeans/` berisi modul lengkap (Bagian A konsep + 3 widget, Bagian B 9 langkah praktik di Colab). **Belum ditinjau dosen** dan belum di-deploy ke Vercel.
+- **Case Regresi terbit tanpa widget** (`/regresi/`, Minggu 11): Bagian A lengkap (dipakai juga sebagai pengayaan slide dosen) dengan 8 visual SVG, Bagian B 10 langkah di Colab. Data praktik `public/data/tiket-helpdesk.csv` dari `src/lib/regresi-data.js` (seed 42); contoh Bagian A memakai data slide dosen (suhu vs cacat). Template `notebooks/regresi-praktik.ipynb`. Widget garis regresi menyusul. Belum ditinjau dosen.
 - Bahan acuan yang sudah ada di repo:
   - RPS: `docs/F12.76504 - Penambangan Data.pdf`. Di RPS, K-Means ada di Minggu 9–11 (Sub-CPMK 2.2). Tugasnya Elbow + K-Means + Silhouette, dataset yang disarankan Iris atau Mall Customer, dikumpulkan di Kulino.
   - Kode Streamlit "K-Means Interactive Lab": `referensi/kmeans/` (`app.py` + `lab/`). Algoritma acuan ada di `lab/kmeans.py`.
@@ -45,12 +46,13 @@ src/
   pages/[id]/index.astro  satu halaman per case "available"
   modules/<id>/           content.html (isi, diimpor ?raw) + config.ts (toc, config)
   scripts/                util, theme, nav, progress (disalin dari PWEB, prefix localStorage pdm-), code-block + highlight (python, text)
-  lib/                    algoritma & data murni tanpa DOM, bisa diuji di Node: kmeans.js, scaler.js, datasets.js
+  lib/                    algoritma & data murni tanpa DOM, bisa diuji di Node: kmeans.js, scaler.js, datasets.js, regresi-data.js
   widgets/                widget interaktif (pakai DOM + Plotly): komponen bersama + widget per case
   scripts/widgets.js      pemasang widget: <div data-widget="nama"> dimuat lazy saat mendekati layar
   styles/                 base.css, portal.css, widgets.css (accent teal + palet cluster, lihat docs/design-system.md)
 tests/                    node:test; fixtures/ berisi hasil scikit-learn untuk dibandingkan
-scripts/                  buat_fixture_*.py (fixture scikit-learn, lewat uv), buat-csv-dataset.mjs (CSV praktik)
+scripts/                  buat_fixture_*.py (fixture scikit-learn, lewat uv), buat-csv-dataset.mjs (CSV praktik),
+                          buat_content_regresi.py + svg_regresi.py (md regresi → content.html)
 public/data/              CSV dataset praktik untuk Colab (hasil npm run data:csv; jangan diedit tangan)
 notebooks/                template Colab per case (dibuka lewat tombol Open in Colab)
 uji-stlite/               catatan uji cepat stlite; bukan bagian situs
@@ -62,7 +64,7 @@ Aturan mengikat:
 - `steps` di registry harus sama dengan jumlah `.step[data-step]` di `content.html` case itu.
 - Case `available` wajib punya `src/modules/<id>/content.html` dan `config.ts`; build gagal kalau tidak ada.
 - Case pengayaan berstatus `hidden` sampai ada arahan dosen.
-- Isi modul punya dua salinan: `docs/modul-<id>.md` (draf yang ditinjau) dan `content.html` (yang tampil). Ubah keduanya, dan jaga kode di blok praktik sama dengan Kode lengkap.
+- Isi modul punya dua salinan: `docs/modul-<id>.md` (draf yang ditinjau) dan `content.html` (yang tampil). Ubah keduanya, dan jaga kode di blok praktik sama dengan Kode lengkap. Untuk regresi, `content.html` dibuat dari md dengan `npm run content:regresi`: ubah md (atau `scripts/svg_regresi.py` untuk visual), jangan edit `content.html` dengan tangan. K-Means masih diedit tangan.
 - Angka "hasil yang seharusnya terlihat" di modul berasal dari menjalankan Kode lengkap dengan scikit-learn. Kalau dataset atau generatornya berubah, jalankan ulang dan perbarui angkanya.
 
 - Algoritma baru untuk widget ditulis di `src/lib/` tanpa akses DOM, lalu divalidasi terhadap scikit-learn lewat fixture (pola: `scripts/buat_fixture_kmeans.py` + `tests/kmeans.test.mjs`). Validasi memakai centroid/parameter awal yang sama, karena RNG JS (mulberry32) tidak sama dengan numpy.
@@ -75,6 +77,7 @@ Perintah:
 - `npm run dev` (pengembangan), `npm run build` (hasil di `dist/`), `npm run preview`
 - `npm test`: test algoritma (Node bawaan, tanpa dependensi tambahan)
 - `npm run fixture:kmeans`: buat ulang fixture scikit-learn. Butuh `uv`; scikit-learn dipasang di environment sementara, tidak di Python global.
+- `npm run content:regresi`: buat ulang `src/modules/regresi/content.html` dari `docs/modul-regresi.md` (Python pustaka standar, lewat `uv`).
 
 ## 3. Keputusan yang sudah disepakati (dari brief)
 

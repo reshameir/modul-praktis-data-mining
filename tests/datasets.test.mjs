@@ -63,3 +63,21 @@ test("contoh slide M1–M7: data tetap dan hasil sama dengan slide kuliah", () =
   assert.deepEqual(run.iterations[0].distances.map((d) => +d[0].toFixed(2)), [1.41, 1.8, 2.06, 3.94, 4.06, 0.94, 1.12]);
   assert.deepEqual(run.centroids.map((c) => c.map((v) => +v.toFixed(3))), [[2.875, 4.95], [6.167, 3]]);
 });
+
+/* Dataset regresi (tiket helpdesk): dipakai CSV praktik, jadi harus deterministik
+   dan cocok dengan angka di docs/modul-regresi.md. */
+import { generateTiket } from "../src/lib/regresi-data.js";
+
+test("tiket: deterministik, rentang kolom benar, 9 tiket menunggu vendor (seed 42)", () => {
+  const a = generateTiket(300, 42);
+  assert.deepEqual(a.rows, generateTiket(300, 42).rows);
+  assert.deepEqual(a.columns, ["Antrean", "Teknisi", "Prioritas", "Durasi"]);
+  assert.equal(a.ids[0], "T001");
+  for (const [antrean, teknisi, prioritas, durasi] of a.rows) {
+    assert.ok(Number.isInteger(antrean) && antrean >= 0 && antrean <= 30);
+    assert.ok(Number.isInteger(teknisi) && teknisi >= 2 && teknisi <= 6);
+    assert.ok(["Rendah", "Sedang", "Tinggi"].includes(prioritas));
+    assert.ok(durasi >= 0.3 && durasi <= 48);
+  }
+  assert.equal(a.vendor.filter(Boolean).length, 9);
+});
