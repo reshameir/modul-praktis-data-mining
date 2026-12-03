@@ -16,7 +16,7 @@
 
 **Komponen:** callout `> [!INFO]`, `> [!KONSEP]`, `> [!WARN]`, `> [!OK]`; `[[COBA JAWAB]]`; `[[CHECKLIST id=...]]`; `[[TANDAI SELESAI]]` otomatis di akhir tiap langkah Bagian B; `[[WIDGET: ...]]`; `[[VISUAL: ...]]`.
 
-**Widget `kmeans-steps` dipasang beberapa kali dengan preset berbeda.** Usul atribut di `content.html`:
+**Widget `kmeans-steps` dipasang beberapa kali dengan preset berbeda.** Atribut di `content.html`: `data-dataset`, `data-x`, `data-y`, `data-scale="on|off"`, `data-panel="open"`.
 
 | Penanda | Preset |
 |---|---|

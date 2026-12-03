@@ -1,48 +1,794 @@
 <!-- Isi case K-Means. Fragmen HTML biasa: disisipkan apa adanya ke dalam layout case.
-     Status: kerangka pilot (sesi 1). Isi materi ditulis di sesi 6, widget menyusul di sesi 3–5. -->
+     Sumber teks: docs/modul-kmeans.md. Kalau isi diubah, ubah keduanya.
+     Contoh kode ditulis di dalam <div class="cb"> sebagai script type="text/plain".
+     data-copy="off" = kode praktikum, sengaja dikunci supaya diketik sendiri di Colab.
+     Widget kmeans-steps menerima preset: data-dataset, data-x, data-y, data-scale, data-panel. -->
 
 <!-- ============================== HERO ============================== -->
 <section class="hero" id="mulai">
   <span class="eyebrow">Penambangan Data · Minggu 9–10 · Sub-CPMK 2.2</span>
-  <h1>Klastering K-Means</h1>
-  <p class="lead">Modul ini sedang disusun. Nantinya kamu bisa menggambar data sendiri, menjalankan K-Means langkah demi langkah, lalu menentukan jumlah cluster dengan Elbow dan Silhouette, semuanya langsung di browser.</p>
+  <h1>Menemukan kelompok pelanggan yang tidak pernah diberi label</h1>
+  <p class="lead">Sampai sekarang kamu sudah bisa membersihkan dan menjelajahi data. Hari ini kamu belajar membuat data "bercerita sendiri": mengelompokkan ratusan pelanggan menjadi beberapa segmen dengan <b>K-Means</b>, menentukan berapa kelompok yang masuk akal, lalu memberi arti tiap kelompok.</p>
   <ul class="meta-row">
-    <li>Status: <b>kerangka</b></li>
-    <li>Tugas tetap dikerjakan di <b>Google Colab</b></li>
+    <li><b>100 menit</b> · 1 sesi praktikum</li>
+    <li>Output: <b>notebook Colab berisi segmentasi pelanggan dengan K-Means</b>, lengkap dengan Elbow, Silhouette, visual PCA, dan profil tiap cluster</li>
+    <li>Tanpa rumus PCA: PCA cukup dipakai sebagai alat bantu menggambar</li>
+  </ul>
+
+  <div class="howto">
+    <div><b>Coba dulu di visual, baru ke kode</b>Bagian A punya visual interaktif. Putar K-Means langkah demi langkah dan ubah pengaturannya sendiri. Kode di Bagian B akan terasa jauh lebih masuk akal kalau kamu sudah melihat algoritmanya bergerak.</div>
+    <div><b>Ketik sendiri di Colab</b>Tombol <span class="tag-demo">Open in Colab</span> membuka template berisi langkah-langkah kosong. Kode berlabel <span class="tag-demo">Ketik sendiri</span> tidak bisa disalin, karena tanganmu perlu terbiasa menulis <code>KMeans(...)</code> dan <code>fit_predict(...)</code> sendiri.</div>
+    <div><b>Tandai progresmu</b>Klik <span class="tag-demo">Tandai selesai</span> di akhir tiap langkah. Progres tersimpan di browser kamu.</div>
+  </div>
+
+  <h3>Sebelum mulai</h3>
+  <ul class="checklist">
+    <li><label><input type="checkbox" id="pra-1"><span>Kamu punya akun Google dan sudah login di browser.</span></label></li>
+    <li><label><input type="checkbox" id="pra-2"><span>Kamu bisa membuka Google Colab dan menjalankan satu sel (tekan <kbd>Shift</kbd>+<kbd>Enter</kbd>).</span></label></li>
+    <li><label><input type="checkbox" id="pra-3"><span>Kamu masih ingat <code>df.head()</code> dan <code>df.describe()</code> dari materi EDA.</span></label></li>
+    <li><label><input type="checkbox" id="pra-4"><span>Koneksi internet stabil, karena data dimuat langsung dari internet.</span></label></li>
   </ul>
 </section>
 
-<!-- ============================== COBA ============================== -->
-<section class="block" id="coba">
+<!-- ============================== BAGIAN A ============================== -->
+<div class="part" id="bagian-a">
+  <div class="part-label">Bagian A · ±30 menit</div>
+  <h2>Kenapa dan bagaimana K-Means bekerja</h2>
+  <p>Bagian ini membangun intuisi. Ikuti ceritanya, coba visualnya, dan jawab pertanyaan latihannya sebelum pindah ke kode.</p>
+</div>
+
+<!-- A1 -->
+<section class="block" id="a1">
   <div class="block-head">
-    <div class="block-num">▶</div>
+    <div class="block-num">A1</div>
     <div class="block-title">
-      <h2>Coba: K-Means langkah demi langkah</h2>
-      <div class="chips"><span class="chip">assignment</span><span class="chip">update centroid</span><span class="chip">konvergen</span></div>
+      <h2>Promo yang salah sasaran</h2>
+      <div class="chips"><span class="chip">±7 menit</span><span class="chip">unsupervised</span><span class="chip">segmentasi</span><span class="chip">cluster</span></div>
     </div>
   </div>
-  <p>Pilih dataset dan dua fitur, lalu tekan <b>Berikutnya</b> untuk melihat K-Means bekerja satu langkah demi satu langkah. Mau mencoba data buatanmu sendiri? Ganti <b>Sumber data</b> ke <b>Gambar sendiri</b>, lalu gambar titik di kanvas.</p>
-  <p>Belum yakin K berapa yang cocok? Buka panel <b>Cari K optimal</b> di bagian bawah visual untuk membandingkan Elbow dan Silhouette.</p>
-  <div data-widget="kmeans-steps"></div>
+  <p>Bayangkan kamu baru bekerja di tim pemasaran sebuah mall. Mall ini punya program kartu member, dan setiap kali pelanggan belanja, kartunya di-tap. Sudah dua tahun berjalan, jadi datanya banyak: usia, perkiraan pendapatan, seberapa sering datang, rata-rata belanja sekali datang, dan sudah berapa lama jadi member.</p>
+  <p>Bulan lalu mall mengirim promo yang sama ke <b>semua</b> member: "Diskon 20% untuk tas bermerek". Hasilnya mengecewakan. Mahasiswa yang datang tiap minggu untuk makan siang tidak tertarik. Keluarga yang rutin belanja kebutuhan rumah juga tidak. Yang tertarik hanya segelintir pelanggan berpenghasilan tinggi, padahal biaya promonya dikeluarkan untuk semua orang.</p>
+  <p>Manajermu bertanya: <i>"Sebenarnya pelanggan kita itu ada berapa jenis, dan seperti apa saja?"</i></p>
+  <p>Masalahnya, <b>tidak ada kolom "jenis pelanggan" di data</b>. Tidak ada yang pernah memberi label "kamu tipe keluarga", "kamu tipe pelajar hemat". Kamu tidak bisa melatih model untuk menebak label, karena labelnya memang tidak ada. Yang kamu punya hanya angka-angka perilaku.</p>
+
+  <!-- Visual: sebelum-sesudah (SVG inline; ikut tema lewat class di widgets.css) -->
+  <figure class="fig">
+    <div class="fig-pair"><svg viewBox="0 0 330 282" role="img" aria-label="Sebelum: 40 titik pelanggan abu-abu tanpa label pada bidang Pendapatan dan Skor Belanja."><text x="175" y="16" text-anchor="middle" class="b">Sebelum: hanya angka</text><path class="ax" d="M50 28V252H310"/><text x="180" y="272" text-anchor="middle" class="mut sm">Pendapatan →</text><text transform="translate(38 140) rotate(-90)" text-anchor="middle" class="mut sm">Skor Belanja →</text><circle class="un pt" cx="101.8" cy="170.5" r="4.5"/><circle class="un pt" cx="86.9" cy="180.8" r="4.5"/><circle class="un pt" cx="97.9" cy="184.7" r="4.5"/><circle class="un pt" cx="78.1" cy="175.1" r="4.5"/><circle class="un pt" cx="89.4" cy="189.1" r="4.5"/><circle class="un pt" cx="107.1" cy="184.4" r="4.5"/><circle class="un pt" cx="98.1" cy="181" r="4.5"/><circle class="un pt" cx="104.4" cy="169.9" r="4.5"/><circle class="un pt" cx="119.2" cy="193.5" r="4.5"/><circle class="un pt" cx="123.6" cy="175.8" r="4.5"/><circle class="un pt" cx="123.6" cy="88.5" r="4.5"/><circle class="un pt" cx="98.8" cy="99.7" r="4.5"/><circle class="un pt" cx="102.3" cy="81.9" r="4.5"/><circle class="un pt" cx="114.8" cy="77.3" r="4.5"/><circle class="un pt" cx="104.3" cy="97.6" r="4.5"/><circle class="un pt" cx="127.4" cy="94.4" r="4.5"/><circle class="un pt" cx="126.6" cy="82.6" r="4.5"/><circle class="un pt" cx="124.6" cy="102.7" r="4.5"/><circle class="un pt" cx="127" cy="66" r="4.5"/><circle class="un pt" cx="134" cy="81.8" r="4.5"/><circle class="un pt" cx="225.1" cy="100.3" r="4.5"/><circle class="un pt" cx="252.4" cy="74.7" r="4.5"/><circle class="un pt" cx="224.8" cy="82.8" r="4.5"/><circle class="un pt" cx="246.8" cy="95.2" r="4.5"/><circle class="un pt" cx="263.3" cy="69.4" r="4.5"/><circle class="un pt" cx="265.6" cy="90.8" r="4.5"/><circle class="un pt" cx="251.4" cy="89.4" r="4.5"/><circle class="un pt" cx="252.1" cy="70.1" r="4.5"/><circle class="un pt" cx="238.9" cy="84.9" r="4.5"/><circle class="un pt" cx="242.7" cy="98.1" r="4.5"/><circle class="un pt" cx="243.5" cy="160" r="4.5"/><circle class="un pt" cx="236.9" cy="193.9" r="4.5"/><circle class="un pt" cx="237.1" cy="169.6" r="4.5"/><circle class="un pt" cx="245" cy="170.3" r="4.5"/><circle class="un pt" cx="253" cy="188.7" r="4.5"/><circle class="un pt" cx="249.4" cy="204" r="4.5"/><circle class="un pt" cx="238.3" cy="180.6" r="4.5"/><circle class="un pt" cx="237.1" cy="177.2" r="4.5"/><circle class="un pt" cx="222.1" cy="165.2" r="4.5"/><circle class="un pt" cx="240.6" cy="184.2" r="4.5"/></svg><div class="fig-arrow" aria-hidden="true">clustering <span class="h">→</span><span class="v">↓</span></div><svg viewBox="0 0 330 282" role="img" aria-label="Sesudah: titik yang sama dikelompokkan menjadi empat segmen bertanda bentuk berbeda: Muda Konsumtif, Pelanggan Premium, Pelajar Hemat, Mapan Hemat."><text x="175" y="16" text-anchor="middle" class="b">Sesudah: 4 kelompok ditemukan</text><path class="ax" d="M50 28V252H310"/><text x="180" y="272" text-anchor="middle" class="mut sm">Pendapatan →</text><text transform="translate(38 140) rotate(-90)" text-anchor="middle" class="mut sm">Skor Belanja →</text><circle class="s1 pt" cx="101.8" cy="170.5" r="5"/><circle class="s1 pt" cx="86.9" cy="180.8" r="5"/><circle class="s1 pt" cx="97.9" cy="184.7" r="5"/><circle class="s1 pt" cx="78.1" cy="175.1" r="5"/><circle class="s1 pt" cx="89.4" cy="189.1" r="5"/><circle class="s1 pt" cx="107.1" cy="184.4" r="5"/><circle class="s1 pt" cx="98.1" cy="181" r="5"/><circle class="s1 pt" cx="104.4" cy="169.9" r="5"/><circle class="s1 pt" cx="119.2" cy="193.5" r="5"/><circle class="s1 pt" cx="123.6" cy="175.8" r="5"/><text x="100" y="232" text-anchor="middle" class="sm b">Pelajar Hemat</text><rect class="s2 pt" x="119.1" y="84" width="9" height="9"/><rect class="s2 pt" x="94.3" y="95.2" width="9" height="9"/><rect class="s2 pt" x="97.8" y="77.4" width="9" height="9"/><rect class="s2 pt" x="110.3" y="72.8" width="9" height="9"/><rect class="s2 pt" x="99.8" y="93.1" width="9" height="9"/><rect class="s2 pt" x="122.9" y="89.9" width="9" height="9"/><rect class="s2 pt" x="122.1" y="78.1" width="9" height="9"/><rect class="s2 pt" x="120.1" y="98.2" width="9" height="9"/><rect class="s2 pt" x="122.5" y="61.5" width="9" height="9"/><rect class="s2 pt" x="129.5" y="77.3" width="9" height="9"/><text x="110" y="50" text-anchor="middle" class="sm b">Muda Konsumtif</text><path class="s3 pt" d="M225.1 94.1L231.4 100.3L225.1 106.6L218.9 100.3Z"/><path class="s3 pt" d="M252.4 68.5L258.7 74.7L252.4 81L246.2 74.7Z"/><path class="s3 pt" d="M224.8 76.6L231.1 82.8L224.8 89.1L218.6 82.8Z"/><path class="s3 pt" d="M246.8 89L253.1 95.2L246.8 101.5L240.6 95.2Z"/><path class="s3 pt" d="M263.3 63.2L269.6 69.4L263.3 75.7L257.1 69.4Z"/><path class="s3 pt" d="M265.6 84.6L271.9 90.8L265.6 97.1L259.4 90.8Z"/><path class="s3 pt" d="M251.4 83.2L257.7 89.4L251.4 95.7L245.2 89.4Z"/><path class="s3 pt" d="M252.1 63.9L258.4 70.1L252.1 76.4L245.9 70.1Z"/><path class="s3 pt" d="M238.9 78.7L245.2 84.9L238.9 91.2L232.7 84.9Z"/><path class="s3 pt" d="M242.7 91.9L249 98.1L242.7 104.4L236.5 98.1Z"/><text x="245" y="44" text-anchor="middle" class="sm b">Pelanggan Premium</text><path class="s4 pt" d="M243.5 154L249.3 164.3L237.8 164.3Z"/><path class="s4 pt" d="M236.9 187.9L242.7 198.2L231.2 198.2Z"/><path class="s4 pt" d="M237.1 163.6L242.9 173.9L231.4 173.9Z"/><path class="s4 pt" d="M245 164.3L250.8 174.6L239.3 174.6Z"/><path class="s4 pt" d="M253 182.7L258.8 193L247.3 193Z"/><path class="s4 pt" d="M249.4 198L255.2 208.3L243.7 208.3Z"/><path class="s4 pt" d="M238.3 174.6L244.1 184.9L232.6 184.9Z"/><path class="s4 pt" d="M237.1 171.2L242.9 181.5L231.4 181.5Z"/><path class="s4 pt" d="M222.1 159.2L227.9 169.5L216.4 169.5Z"/><path class="s4 pt" d="M240.6 178.2L246.4 188.5L234.9 188.5Z"/><text x="245" y="232" text-anchor="middle" class="sm b">Mapan Hemat</text></svg></div>
+    <figcaption>Data yang sama sebelum dan sesudah clustering. Komputer menemukan gerombolan pelanggan yang mirip; nama segmennya tetap kita yang memberi.</figcaption>
+  </figure>
+
+  <p>Kalau titik-titik itu digambar, mata kita langsung melihat ada gerombolan: pelanggan yang mirip cenderung berkumpul. <b>Clustering</b> adalah cara meminta komputer menemukan gerombolan itu secara otomatis, dengan aturan yang jelas dan bisa diulang, bahkan ketika fiturnya terlalu banyak untuk digambar.</p>
+  <p>Setelah kelompoknya ketemu, tim pemasaran bisa membuat promo berbeda: paket hemat makan siang untuk pelajar, promo belanja bulanan untuk keluarga, undangan acara eksklusif untuk pelanggan premium.</p>
+
+  <div class="callout concept">
+    <span class="callout-label">Clustering = mengelompokkan data yang mirip, tanpa label</span>
+    <p>Karena tidak ada label yang menjadi "kunci jawaban", clustering termasuk <b>unsupervised learning</b>. Bandingkan dengan klasifikasi (Decision Tree di Minggu 5): di sana setiap baris data latih sudah punya label, dan model belajar menebaknya.</p>
+  </div>
+
+  <p>Clustering dipakai di banyak tempat lain, misalnya:</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Bidang</th><th>Data</th><th>Kelompok yang dicari</th></tr></thead>
+      <tbody>
+        <tr><td>Kampus</td><td>IPK, jam belajar, kehadiran</td><td>Kelompok mahasiswa yang perlu pendampingan</td></tr>
+        <tr><td>Layanan TI</td><td>Isi dan waktu tiket insiden</td><td>Jenis insiden yang sering muncul, supaya penanganannya lebih cepat</td></tr>
+        <tr><td>Toko online</td><td>Riwayat klik dan belanja</td><td>Segmen pembeli untuk rekomendasi produk</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout quiz">
+    <span class="callout-label">Coba jawab</span>
+    <p>Toko buku punya data: judul buku, harga, dan <b>kategori</b> (fiksi, sains, sejarah) yang sudah diisi petugas. Pemilik ingin model yang bisa menebak kategori buku baru. Apakah ini masalah clustering?</p>
+    <details class="answer">
+      <summary>Lihat jawaban</summary>
+      <p>Bukan. Kategorinya sudah ada sebagai label, dan tujuannya menebak label itu untuk data baru. Itu masalah <b>klasifikasi</b> (supervised). Clustering dipakai kalau labelnya belum ada dan kita justru ingin menemukan kelompoknya.</p>
+    </details>
+  </div>
 </section>
 
-<!-- ============================== RENCANA ============================== -->
-<section class="block" id="rencana">
+<!-- A2 -->
+<section class="block" id="a2">
   <div class="block-head">
-    <div class="block-num">•</div>
+    <div class="block-num">A2</div>
     <div class="block-title">
-      <h2>Yang akan ada di modul ini</h2>
-      <div class="chips"><span class="chip">pilot</span></div>
+      <h2>Langkah K-Means dan jarak Euclidean</h2>
+      <div class="chips"><span class="chip">±9 menit</span><span class="chip">centroid</span><span class="chip">Euclidean</span><span class="chip">assignment</span><span class="chip">update</span><span class="chip">konvergen</span></div>
     </div>
   </div>
-  <ul>
-    <li>Pemutar langkah K-Means: inisialisasi centroid, assignment, update centroid, sampai konvergen.</li>
-    <li>Kanvas untuk menggambar titik data sendiri, juga bisa di HP.</li>
-    <li>Grafik Elbow dan Silhouette untuk memilih jumlah cluster.</li>
-    <li>Tombol <b>Open in Colab</b> untuk analisis lengkap dengan Python.</li>
-  </ul>
+  <p><b>K-Means</b> adalah algoritma clustering yang paling sering dipakai. Huruf <b>K</b> adalah jumlah cluster yang kamu tentukan sendiri di awal. Setiap cluster diwakili satu titik pusat yang disebut <b>centroid</b>.</p>
+
+  <!-- Visual: alur-kmeans (SVG inline; ikut tema lewat class di widgets.css) -->
+  <figure class="fig">
+    <svg class="v-tall" viewBox="0 0 360 548" role="img" aria-label="Alur K-Means: 1 tentukan K, 2 pilih K centroid awal, 3 hitung jarak tiap titik ke tiap centroid, 4 assignment lalu update centroid, lalu cek apakah ada titik yang pindah cluster. Jika ya kembali ke langkah 3, jika tidak selesai."><defs><marker id="ah-2t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10Z"/></marker></defs><rect class="box" x="30" y="6" width="280" height="56" rx="10"/><text x="170" y="30" text-anchor="middle" class="b">1. Tentukan K</text><text x="170" y="47" text-anchor="middle" class="mut sm">jumlah cluster</text><rect class="box" x="30" y="88" width="280" height="56" rx="10"/><text x="170" y="112" text-anchor="middle" class="b">2. Pilih K centroid awal</text><text x="170" y="129" text-anchor="middle" class="mut sm">random atau k-means++</text><rect class="box" x="30" y="170" width="280" height="56" rx="10"/><text x="170" y="194" text-anchor="middle" class="b">3. Hitung jarak</text><text x="170" y="211" text-anchor="middle" class="mut sm">tiap titik ke tiap centroid</text><rect class="box" x="30" y="252" width="280" height="74" rx="10"/><text x="170" y="276.5" text-anchor="middle" class="b">4. Assignment & update</text><text x="170" y="293.5" text-anchor="middle" class="mut sm">masuk ke centroid terdekat,</text><text x="170" y="310.5" text-anchor="middle" class="mut sm">centroid digeser ke rata-rata</text><path class="box" d="M170 350L280 396L170 442L60 396Z"/><text x="170" y="392" text-anchor="middle" class="b sm">Ada titik yang</text><text x="170" y="408" text-anchor="middle" class="b sm">pindah cluster?</text><rect class="box-acc" x="80" y="484" width="180" height="56" rx="10"/><text x="170" y="508" text-anchor="middle" class="b">Selesai</text><text x="170" y="525" text-anchor="middle" class="mut sm">konvergen</text><path class="ln" d="M170 62V82" marker-end="url(#ah-2t)"/><path class="ln" d="M170 144V164" marker-end="url(#ah-2t)"/><path class="ln" d="M170 226V246" marker-end="url(#ah-2t)"/><path class="ln" d="M170 326V344" marker-end="url(#ah-2t)"/><path class="ln" d="M170 442V478" marker-end="url(#ah-2t)"/><text x="180" y="465" class="sm b">Tidak</text><path class="ln" d="M280 396H340V198H316" marker-end="url(#ah-2t)"/><text x="288" y="388" class="sm b">Ya</text></svg><svg class="v-wide" viewBox="0 0 760 250" role="img" aria-label="Alur K-Means: 1 tentukan K, 2 pilih K centroid awal, 3 hitung jarak tiap titik ke tiap centroid, 4 assignment lalu update centroid, lalu cek apakah ada titik yang pindah cluster. Jika ya kembali ke langkah 3, jika tidak selesai."><defs><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10Z"/></marker></defs><rect class="box" x="20" y="20" width="200" height="64" rx="10"/><text x="120" y="48" text-anchor="middle" class="b">1. Tentukan K</text><text x="120" y="65" text-anchor="middle" class="mut sm">jumlah cluster</text><rect class="box" x="280" y="20" width="200" height="64" rx="10"/><text x="380" y="48" text-anchor="middle" class="b">2. Pilih K centroid awal</text><text x="380" y="65" text-anchor="middle" class="mut sm">random atau k-means++</text><rect class="box" x="540" y="20" width="200" height="64" rx="10"/><text x="640" y="48" text-anchor="middle" class="b">3. Hitung jarak</text><text x="640" y="65" text-anchor="middle" class="mut sm">tiap titik ke tiap centroid</text><rect class="box" x="530" y="146" width="220" height="82" rx="10"/><text x="640" y="174.5" text-anchor="middle" class="b">4. Assignment & update</text><text x="640" y="191.5" text-anchor="middle" class="mut sm">masuk ke centroid terdekat,</text><text x="640" y="208.5" text-anchor="middle" class="mut sm">centroid digeser ke rata-rata</text><path class="box" d="M380 142L470 187L380 232L290 187Z"/><text x="380" y="183" text-anchor="middle" class="b sm">Ada titik yang</text><text x="380" y="199" text-anchor="middle" class="b sm">pindah cluster?</text><rect class="box-acc" x="20" y="155" width="180" height="64" rx="10"/><text x="110" y="183" text-anchor="middle" class="b">Selesai</text><text x="110" y="200" text-anchor="middle" class="mut sm">konvergen</text><path class="ln" d="M220 52H274" marker-end="url(#ah-2)"/><path class="ln" d="M480 52H534" marker-end="url(#ah-2)"/><path class="ln" d="M670 84V140" marker-end="url(#ah-2)"/><path class="ln" d="M530 187H476" marker-end="url(#ah-2)"/><path class="ln" d="M290 187H206" marker-end="url(#ah-2)"/><text x="248" y="179" text-anchor="middle" class="sm b">Tidak</text><path class="ln" d="M380 142V114H590V90" marker-end="url(#ah-2)"/><text x="392" y="132" class="sm b">Ya, ulangi</text></svg>
+    <figcaption>Langkah 3 dan 4 diulang terus. Begitu tidak ada lagi titik yang pindah cluster, K-Means berhenti.</figcaption>
+  </figure>
+
+  <ol class="steps-list">
+    <li><b>Tentukan K</b>, misalnya K = 2.</li>
+    <li><b>Pilih K centroid awal.</b> Cara memilihnya dibahas di A4.</li>
+    <li><b>Hitung jarak</b> setiap titik ke setiap centroid.</li>
+    <li><b>Assignment:</b> masukkan setiap titik ke cluster dengan centroid <b>terdekat</b>. Lalu <b>update:</b> geser setiap centroid ke <b>rata-rata</b> posisi anggotanya.</li>
+    <li><b>Ulangi</b> langkah 3–4 sampai tidak ada titik yang pindah cluster. Keadaan ini disebut <b>konvergen</b>.</li>
+  </ol>
+
+  <p>Jarak yang dipakai adalah <b>jarak Euclidean</b>, yaitu jarak garis lurus yang kamu kenal dari teorema Pythagoras.</p>
+
+  <!-- Visual: euclidean (SVG inline; ikut tema lewat class di widgets.css) -->
+  <figure class="fig narrow">
+    <svg viewBox="0 0 520 290" role="img" aria-label="Dua titik P dan Q membentuk segitiga siku-siku. Sisi mendatar Delta x, sisi tegak Delta y, dan sisi miring adalah jarak d sama dengan akar dari Delta x kuadrat ditambah Delta y kuadrat."><defs><marker id="ah-3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10Z"/></marker></defs><path class="ax" d="M50 270V20M40 260H500"/><text x="500" y="280" text-anchor="end" class="mut sm">X</text><text x="36" y="26" text-anchor="end" class="mut sm">Y</text><path class="dash" d="M120 215H400V70"/><path class="ln" d="M388 215V203H400"/><path class="acc-ln" d="M120 215L400 70"/><circle class="s1 pt" cx="120" cy="215" r="7"/><rect class="s2 pt" x="393.7" y="63.7" width="12.6" height="12.6"/><text x="112" y="240" text-anchor="middle" class="b">P(x₁, y₁)</text><text x="400" y="52" text-anchor="middle" class="b">Q(x₂, y₂)</text><text x="260" y="236" text-anchor="middle">Δx = x₂ − x₁</text><text x="412" y="147">Δy = y₂ − y₁</text><text x="244" y="128" text-anchor="end" class="b">d = √(Δx² + Δy²)</text></svg>
+    <figcaption>Jarak Euclidean adalah sisi miring segitiga siku-siku (teorema Pythagoras).</figcaption>
+  </figure>
+
+  <div class="cb" data-lang="text" data-file="Rumus jarak Euclidean">
+<script type="text/plain">
+d(P, Q) = √( (x₁ − x₂)² + (y₁ − y₂)² )
+</script>
+  </div>
+  <p>Untuk data dengan lebih dari 2 fitur, rumusnya sama: jumlahkan kuadrat selisih <b>setiap</b> fitur, lalu ambil akarnya.</p>
+
+  <p>Sekarang putar contoh dari kelas teori: 7 objek M1–M7, K = 2, centroid awal C1(3; 4) dan C2(6; 4). Tekan <b>Berikutnya</b> dan cocokkan tabel jaraknya dengan hitunganmu. Klik titik lain untuk melihat jaraknya.</p>
+  <div data-widget="kmeans-steps" data-dataset="slide"></div>
+
   <div class="callout">
-    <span class="callout-label">Catatan</span>
-    <p>Halaman ini adalah kerangka pilot. Isi materi akan ditinjau dosen pengampu sebelum dipakai di kelas.</p>
+    <span class="callout-label">Kenapa iterasi 2 tidak mengubah apa-apa?</span>
+    <p>Di iterasi 1, semua titik sudah masuk ke cluster yang "benar". Centroid bergeser ke rata-rata anggotanya, tapi pergeseran itu tidak cukup untuk membuat titik mana pun pindah. Karena anggota tidak berubah, centroid juga tidak berubah lagi: K-Means berhenti.</p>
   </div>
+
+  <div class="callout quiz">
+    <span class="callout-label">Coba jawab</span>
+    <p>Hitung jarak M3(5; 3,5) ke centroid awal C1(3; 4). Lalu cek di visual: masuk cluster mana M3 di iterasi 1?</p>
+    <details class="answer">
+      <summary>Lihat jawaban</summary>
+      <p>d = √((5 − 3)² + (3,5 − 4)²) = √(4 + 0,25) = √4,25 ≈ <b>2,06</b>. Jarak M3 ke C2(6; 4) = √(1 + 0,25) ≈ <b>1,12</b>, lebih kecil, jadi M3 masuk <b>C2</b>.</p>
+    </details>
+  </div>
+</section>
+
+<!-- A3 -->
+<section class="block" id="a3">
+  <div class="block-head">
+    <div class="block-num">A3</div>
+    <div class="block-title">
+      <h2>Kenapa data perlu distandardisasi</h2>
+      <div class="chips"><span class="chip">±5 menit</span><span class="chip">skala fitur</span><span class="chip">z-score</span><span class="chip">StandardScaler</span></div>
+    </div>
+  </div>
+  <p>Jarak Euclidean menjumlahkan selisih angka apa adanya. Masalahnya, setiap fitur punya <b>skala</b> berbeda.</p>
+
+  <!-- Visual: beda-skala (SVG inline; ikut tema lewat class di widgets.css) -->
+  <figure class="fig narrow">
+    <svg viewBox="0 0 520 290" role="img" aria-label="Dua penggaris sepanjang sama. Pendapatan 19 sampai 342: selisih 60 (dari 100 ke 160) hanya 19 persen rentang. Skor Belanja 8 sampai 100: selisih 60 (dari 20 ke 80) mencakup 65 persen rentang."><text x="20" y="26" class="b">Pendapatan (juta Rp/tahun)</text><path class="ax" d="M30 56H490"/><path class="ax" d="M30 56v9"/><path class="ax" d="M76 56v5"/><path class="ax" d="M122 56v5"/><path class="ax" d="M168 56v5"/><path class="ax" d="M214 56v5"/><path class="ax" d="M260 56v9"/><path class="ax" d="M306 56v5"/><path class="ax" d="M352 56v5"/><path class="ax" d="M398 56v5"/><path class="ax" d="M444 56v5"/><path class="ax" d="M490 56v9"/><text x="30" y="80" text-anchor="middle" class="mut sm">19</text><text x="490" y="80" text-anchor="middle" class="mut sm">342</text><rect class="acc" x="145.4" y="42" width="85.4" height="9" rx="3"/><text x="145.4" y="80" text-anchor="middle" class="sm">100</text><text x="230.8" y="80" text-anchor="middle" class="sm">160</text><text x="20" y="114" class="sm b">selisih 60 = ±19% rentang</text><text x="20" y="170" class="b">Skor Belanja (1–100)</text><path class="ax" d="M30 200H490"/><path class="ax" d="M30 200v9"/><path class="ax" d="M76 200v5"/><path class="ax" d="M122 200v5"/><path class="ax" d="M168 200v5"/><path class="ax" d="M214 200v5"/><path class="ax" d="M260 200v9"/><path class="ax" d="M306 200v5"/><path class="ax" d="M352 200v5"/><path class="ax" d="M398 200v5"/><path class="ax" d="M444 200v5"/><path class="ax" d="M490 200v9"/><text x="30" y="224" text-anchor="middle" class="mut sm">8</text><text x="490" y="224" text-anchor="middle" class="mut sm">100</text><rect class="acc" x="90" y="186" width="300" height="9" rx="3"/><text x="90" y="224" text-anchor="middle" class="sm">20</text><text x="390" y="224" text-anchor="middle" class="sm">80</text><text x="20" y="258" class="sm b">selisih 60 = ±65% rentang</text></svg>
+    <figcaption>Selisih 60 yang sama, artinya sangat berbeda. Tanpa standardisasi, K-Means memperlakukan keduanya sama besar.</figcaption>
+  </figure>
+
+  <p>Ambil tiga pelanggan:</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Pelanggan</th><th>Pendapatan</th><th>Skor Belanja</th></tr></thead>
+      <tbody>
+        <tr><td>A</td><td>100</td><td>80</td></tr>
+        <tr><td>B</td><td>160</td><td>80</td></tr>
+        <tr><td>C</td><td>100</td><td>20</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Tanpa standardisasi, jarak A ke B = 60 dan jarak A ke C juga = 60. K-Means menganggap B dan C sama-sama "beda" dari A. Padahal selisih pendapatan 60 juta itu biasa saja, sedangkan skor belanja 80 dibanding 20 menunjukkan perilaku yang benar-benar berbeda.</p>
+  <p><b>Standardisasi z-score</b> mengubah setiap fitur supaya rata-ratanya 0 dan simpangan bakunya 1:</p>
+  <div class="cb" data-lang="text" data-file="Rumus z-score">
+<script type="text/plain">
+z = (x − rata-rata) / simpangan baku
+</script>
+  </div>
+  <p>Dengan data praktik nanti, simpangan baku Pendapatan ≈ 89,2 dan Skor Belanja ≈ 25,0. Setelah standardisasi, jarak A ke B = 60 / 89,2 ≈ <b>0,67</b>, sedangkan jarak A ke C = 60 / 25,0 ≈ <b>2,40</b>. Sekarang C memang terlihat jauh lebih berbeda.</p>
+
+  <p>Coba sendiri. Visual di bawah memakai Pendapatan dan Rata-rata Transaksi (rentang 20 sampai 3.500) <b>tanpa</b> standardisasi. Tekan <b>Akhir</b>, perhatikan bentuk cluster-nya, lalu centang <b>Standardisasi</b> dan bandingkan.</p>
+  <div data-widget="kmeans-steps" data-dataset="mall" data-x="Pendapatan" data-y="Rata-rata Transaksi" data-scale="off"></div>
+
+  <div class="callout warn">
+    <span class="callout-label">Lupa standardisasi tidak menimbulkan error</span>
+    <p>Kode tetap jalan dan grafiknya tetap muncul, tapi cluster-nya hampir hanya ditentukan oleh fitur dengan angka terbesar. Tanda-tandanya: cluster terlihat seperti potongan-potongan sejajar mengikuti satu sumbu saja.</p>
+  </div>
+</section>
+
+<!-- A4 -->
+<section class="block" id="a4">
+  <div class="block-head">
+    <div class="block-num">A4</div>
+    <div class="block-title">
+      <h2>Centroid awal: random atau k-means++</h2>
+      <div class="chips"><span class="chip">±4 menit</span><span class="chip">inisialisasi</span><span class="chip">k-means++</span><span class="chip">random_state</span></div>
+    </div>
+  </div>
+  <p>Langkah 2 K-Means memilih centroid awal, dan pilihan ini bisa mengubah hasil akhir.</p>
+  <ul class="steps-list">
+    <li><b>Random:</b> pilih K titik data secara acak. Kalau sial, dua centroid awal jatuh di gerombolan yang sama, dan hasilnya jelek.</li>
+    <li><b>k-means++:</b> centroid pertama acak, centroid berikutnya dipilih dengan peluang lebih besar untuk titik yang <b>jauh</b> dari centroid yang sudah ada. Centroid awal jadi cenderung tersebar. Ini cara bawaan scikit-learn.</li>
+  </ul>
+  <p>Kembali ke visual A3, ganti <b>Inisialisasi</b> ke Random, lalu tekan 🎲 <b>Acak ulang centroid awal</b> beberapa kali dan tekan <b>Akhir</b>. Kadang hasilnya berbeda.</p>
+
+  <div class="callout concept">
+    <span class="callout-label">K-Means bisa memberi hasil berbeda dari titik awal berbeda</span>
+    <p>Karena itu di kode nanti kita memakai <code>n_init=10</code> (jalankan 10 kali dengan centroid awal berbeda, ambil yang terbaik) dan <code>random_state=42</code> (supaya hasilnya sama setiap kali notebook dijalankan ulang).</p>
+  </div>
+</section>
+
+<!-- A5 -->
+<section class="block" id="a5">
+  <div class="block-head">
+    <div class="block-num">A5</div>
+    <div class="block-title">
+      <h2>Memilih K: Elbow dan Silhouette</h2>
+      <div class="chips"><span class="chip">±5 menit</span><span class="chip">WCSS</span><span class="chip">Elbow</span><span class="chip">Silhouette</span></div>
+    </div>
+  </div>
+  <p>K-Means butuh K sejak awal, padahal justru itu yang ingin kita ketahui ("ada berapa jenis pelanggan?"). Dua alat bantu yang umum dipakai:</p>
+  <p><b>Elbow Method.</b> Untuk setiap K, hitung <b>WCSS</b> (<i>Within-Cluster Sum of Squares</i>): total kuadrat jarak setiap titik ke centroid-nya. Makin kecil, makin rapat cluster-nya. WCSS <b>selalu</b> turun saat K ditambah, karena dengan K = jumlah titik, WCSS jadi 0. Yang dicari adalah titik <b>siku</b>: K saat penurunannya mulai melandai, sehingga menambah cluster tidak lagi memberi banyak manfaat.</p>
+
+  <!-- Visual: sketsa-elbow (SVG inline; ikut tema lewat class di widgets.css) -->
+  <figure class="fig narrow">
+    <svg viewBox="0 0 560 300" role="img" aria-label="Sketsa kurva Elbow: WCSS turun tajam dari K = 1 sampai K = 4, lalu melandai sampai K = 10. Titik siku ada di K = 4."><defs><marker id="ah-5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10Z"/></marker></defs><path class="gr" d="M60 250H530"/><path class="gr" d="M60 196.3H530"/><path class="gr" d="M60 142.5H530"/><path class="gr" d="M60 88.8H530"/><path class="gr" d="M60 35H530"/><path class="ax" d="M60 250H530M60 250V28"/><text x="70" y="268" text-anchor="middle" class="mut sm">1</text><text x="120" y="268" text-anchor="middle" class="mut sm">2</text><text x="170" y="268" text-anchor="middle" class="mut sm">3</text><text x="220" y="268" text-anchor="middle" class="mut sm">4</text><text x="270" y="268" text-anchor="middle" class="mut sm">5</text><text x="320" y="268" text-anchor="middle" class="mut sm">6</text><text x="370" y="268" text-anchor="middle" class="mut sm">7</text><text x="420" y="268" text-anchor="middle" class="mut sm">8</text><text x="470" y="268" text-anchor="middle" class="mut sm">9</text><text x="520" y="268" text-anchor="middle" class="mut sm">10</text><text x="295" y="292" text-anchor="middle" class="mut sm">Jumlah cluster (K)</text><text transform="translate(40 140) rotate(-90)" text-anchor="middle" class="mut sm">WCSS</text><path class="acc-ln" d="M70 35L120 112.4L170 159.7L220 196.3L270 203.8L320 209.2L370 213L420 216L470 218.4L520 220.3"/><circle class="acc pt" cx="70" cy="35" r="4.5"/><circle class="acc pt" cx="120" cy="112.4" r="4.5"/><circle class="acc pt" cx="170" cy="159.7" r="4.5"/><circle class="acc pt" cx="220" cy="196.3" r="4.5"/><circle class="acc pt" cx="270" cy="203.8" r="4.5"/><circle class="acc pt" cx="320" cy="209.2" r="4.5"/><circle class="acc pt" cx="370" cy="213" r="4.5"/><circle class="acc pt" cx="420" cy="216" r="4.5"/><circle class="acc pt" cx="470" cy="218.4" r="4.5"/><circle class="acc pt" cx="520" cy="220.3" r="4.5"/><circle cx="220" cy="196.3" r="15" class="dash"/><path class="ln" d="M290 136.3L236 184.3" marker-end="url(#ah-5)"/><text x="294" y="132.3" class="b">siku: K = 4</text><text x="294" y="151.3" class="mut sm">setelah siku, menambah K</text><text x="294" y="170.3" class="mut sm">tidak banyak membantu</text></svg>
+    <figcaption>Sketsa, bukan data praktik. WCSS selalu turun, jadi yang dicari adalah titik penurunannya mulai melandai.</figcaption>
+  </figure>
+
+  <p><b>Silhouette Score.</b> Untuk setiap titik, bandingkan seberapa dekat ia dengan anggota cluster-nya sendiri (a) dibanding cluster tetangga terdekat (b):</p>
+  <div class="cb" data-lang="text" data-file="Rumus silhouette satu titik">
+<script type="text/plain">
+s = (b − a) / max(a, b)
+</script>
+  </div>
+  <p>Nilainya dari −1 sampai 1. Mendekati 1 berarti titik itu jelas berada di cluster yang tepat; mendekati 0 berarti ia di perbatasan; negatif berarti mungkin salah cluster. Silhouette Score adalah rata-rata nilai <code>s</code> semua titik. <b>Makin tinggi makin baik.</b></p>
+  <p>Panel <b>Cari K optimal</b> di bawah visual ini sudah terbuka. Klik sebuah K di grafik untuk langsung memakainya.</p>
+  <div data-widget="kmeans-steps" data-dataset="mall" data-panel="open"></div>
+
+  <div class="callout warn">
+    <span class="callout-label">Elbow dan Silhouette adalah petunjuk, bukan jawaban pasti</span>
+    <p>Dengan fitur Pendapatan dan Skor Belanja, Elbow menyarankan K = 4 sedangkan Silhouette menyarankan K = 5. Keputusan akhir juga mempertimbangkan apakah setiap cluster bisa dijelaskan dan berguna untuk tujuanmu.</p>
+  </div>
+
+  <div class="callout quiz">
+    <span class="callout-label">Coba jawab</span>
+    <p>Di visual ini, ganti <b>Sumber data</b> ke <b>Gambar sendiri</b>, tekan <b>Contoh acak</b>, dan lihat K yang disarankan di panel Cari K optimal. Kenapa kedua metode biasanya sepakat untuk data seperti ini?</p>
+    <details class="answer">
+      <summary>Lihat jawaban</summary>
+      <p>Contoh acak membuat beberapa gumpalan yang terpisah jelas. Saat K sama dengan jumlah gumpalan, WCSS turun drastis lalu melandai (siku jelas) dan setiap titik jauh lebih dekat ke gumpalannya sendiri daripada ke gumpalan lain (silhouette tinggi). Di data nyata, batas antarkelompok jarang sejelas itu, sehingga kedua metode bisa berbeda.</p>
+    </details>
+  </div>
+</section>
+
+<!-- ============================== BAGIAN B ============================== -->
+<div class="part" id="bagian-b">
+  <div class="part-label">Bagian B · ±65 menit · 9 langkah</div>
+  <h2>Segmentasi pelanggan mall di Google Colab</h2>
+  <p>Sekarang kamu mengerjakan analisis yang diminta manajer di cerita A1, memakai data 200 pelanggan dengan 6 fitur. Ikuti langkahnya bersama-sama, dan ketik setiap kode sendiri di sel template.</p>
+</div>
+
+<div class="callout">
+  <span class="callout-label">Angka di layarmu boleh sedikit berbeda</span>
+  <p>Angka di modul ini dihasilkan scikit-learn 1.9.1. Versi di Colab bisa berbeda, sehingga desimal atau <b>nomor cluster</b> bisa tertukar. Yang penting polanya sama.</p>
+</div>
+
+<!-- Langkah 1 -->
+<section class="block step" id="langkah-1" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>1</span></div>
+    <div class="block-title">
+      <h2>Checkpoint: buka template dan simpan salinannya</h2>
+      <div class="chips"><span class="chip">±5 menit</span><span class="chip new">Open in Colab</span><span class="chip">Save a copy in Drive</span></div>
+    </div>
+  </div>
+  <p>Template notebook berisi judul setiap langkah dan sel kosong bertanda <code># TODO</code>. Kalau kamu lupa menyimpan salinannya, semua yang kamu ketik akan hilang saat tab ditutup.</p>
+  <div class="colab-row">
+    <a class="colab-btn" href="https://colab.research.google.com/github/reshameir/modul-praktis-data-mining/blob/main/notebooks/kmeans-praktik.ipynb" target="_blank" rel="noopener">▶ Open in Colab</a>
+    <small>Terbuka di tab baru. Butuh login akun Google.</small>
+  </div>
+  <ul class="checklist">
+    <li><label><input type="checkbox" id="cek-1"><span>Klik tombol <b>Open in Colab</b>. Notebook "Praktik K-Means · Segmentasi Pelanggan" terbuka.</span></label></li>
+    <li><label><input type="checkbox" id="cek-2"><span>Pilih menu <b>File → Save a copy in Drive</b>. Tab baru terbuka dengan judul diawali "Copy of". Kerjakan di tab ini.</span></label></li>
+    <li><label><input type="checkbox" id="cek-3"><span>Jalankan sel pertama (sel judul tidak perlu dijalankan). Tidak ada pesan error berwarna merah.</span></label></li>
+  </ul>
+  <p><b>Hasil yang seharusnya terlihat:</b> salinan notebook di Google Drive-mu, siap diisi.</p>
+</section>
+
+<!-- Langkah 2 -->
+<section class="block step" id="langkah-2" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>2</span></div>
+    <div class="block-title">
+      <h2>Muat data pelanggan</h2>
+      <div class="chips"><span class="chip">±6 menit</span><span class="chip">pandas</span><span class="chip">read_csv</span></div>
+    </div>
+  </div>
+  <p>Data diambil langsung dari internet, jadi kamu tidak perlu mengunggah file apa pun.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 2" data-copy="off">
+<script type="text/plain">
+import pandas as pd
+
+URL = "https://raw.githubusercontent.com/reshameir/modul-praktis-data-mining/main/public/data/pelanggan-mall.csv"
+df = pd.read_csv(URL)
+df.head()
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>URL = "..."</code></td><td>Alamat file CSV. Disimpan di variabel supaya mudah diganti.</td></tr>
+        <tr><td><code>pd.read_csv(URL)</code></td><td>Membaca CSV menjadi tabel (DataFrame) bernama <code>df</code>.</td></tr>
+        <tr><td><code>df.head()</code></td><td>Menampilkan 5 baris pertama untuk mengecek isinya.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Lalu di sel berikutnya, lihat ringkasan angkanya:</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 2" data-note="Sel baru di bawahnya" data-copy="off">
+<script type="text/plain">
+df.describe().round(1)
+</script>
+  </div>
+  <p><b>Coba:</b> bandingkan nilai <code>max</code> kolom <b>Pendapatan</b> (342) dan <b>Rata-rata Transaksi</b> (2.088) dengan <b>Frekuensi Kunjungan</b> (19). Ingat A3: inilah alasan kita butuh standardisasi.</p>
+  <p><b>Hasil yang seharusnya terlihat:</b> tabel 5 baris dengan kolom ID, Usia, Pendapatan, Skor Belanja, Frekuensi Kunjungan, Rata-rata Transaksi, Lama Member. Ringkasan <code>describe</code> menunjukkan <code>count</code> = 200 untuk semua kolom.</p>
+</section>
+
+<!-- Langkah 3 -->
+<section class="block step" id="langkah-3" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>3</span></div>
+    <div class="block-title">
+      <h2>Pilih fitur dan standardisasi</h2>
+      <div class="chips"><span class="chip">±7 menit</span><span class="chip">StandardScaler</span><span class="chip">fit_transform</span></div>
+    </div>
+  </div>
+  <p>Kolom ID tidak ikut, karena hanya nomor urut. Secara default kita pakai keenam fitur perilaku.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 3" data-copy="off">
+<script type="text/plain">
+from sklearn.preprocessing import StandardScaler
+
+FITUR = ["Usia", "Pendapatan", "Skor Belanja", "Frekuensi Kunjungan", "Rata-rata Transaksi", "Lama Member"]
+X = df[FITUR]
+
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+pd.DataFrame(X_scaled, columns=FITUR).describe().round(2)
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>FITUR = [...]</code></td><td>Daftar kolom yang dipakai untuk clustering. Kamu boleh mengurangi atau mengubahnya.</td></tr>
+        <tr><td><code>StandardScaler()</code></td><td>Alat standardisasi z-score dari scikit-learn (lihat A3).</td></tr>
+        <tr><td><code>fit_transform(X)</code></td><td><code>fit</code> menghitung rata-rata dan simpangan baku tiap kolom, <code>transform</code> menerapkan rumus z.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout">
+    <span class="callout-label">Mau memilih fitur sendiri?</span>
+    <p>Ubah isi <code>FITUR</code>, misalnya hanya <code>["Pendapatan", "Skor Belanja"]</code>, lalu jalankan ulang langkah ini dan semua langkah sesudahnya. Hasil Elbow, Silhouette, dan profilnya akan berubah. Pakai keenam fitur dulu sampai selesai, baru bereksperimen.</p>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b> semua kolom punya <code>mean</code> ≈ 0,00 dan <code>std</code> ≈ 1,00.</p>
+</section>
+
+<!-- Langkah 4 -->
+<section class="block step" id="langkah-4" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>4</span></div>
+    <div class="block-title">
+      <h2>Cari siku dengan Elbow Method</h2>
+      <div class="chips"><span class="chip">±9 menit</span><span class="chip new">KMeans</span><span class="chip">inertia_</span><span class="chip">Elbow</span></div>
+    </div>
+  </div>
+  <p>Jalankan K-Means untuk K = 1 sampai 10, catat WCSS-nya, lalu gambar kurvanya. Di scikit-learn, WCSS disebut <code>inertia_</code>.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 4" data-copy="off">
+<script type="text/plain">
+import matplotlib.pyplot as plt
+from sklearn.cluster import KMeans
+
+daftar_k = range(1, 11)
+wcss = []
+for k in daftar_k:
+    model = KMeans(n_clusters=k, n_init=10, random_state=42)
+    model.fit(X_scaled)
+    wcss.append(model.inertia_)
+
+plt.plot(daftar_k, wcss, marker="o")
+plt.xlabel("Jumlah cluster (K)")
+plt.ylabel("WCSS (inertia)")
+plt.title("Elbow Method")
+plt.show()
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>KMeans(n_clusters=k, n_init=10, random_state=42)</code></td><td>Model K-Means dengan K cluster, dicoba 10 kali dengan centroid awal berbeda (lihat A4).</td></tr>
+        <tr><td><code>model.fit(X_scaled)</code></td><td>Menjalankan K-Means pada data yang sudah distandardisasi.</td></tr>
+        <tr><td><code>model.inertia_</code></td><td>WCSS dari hasil terbaik.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b> kurva turun tajam dari K = 1 (WCSS 1.200) sampai K = 5 (±249), lalu melandai (K = 6: ±229, K = 10: ±177). Siku ada di sekitar <b>K = 4 sampai 5</b>.</p>
+</section>
+
+<!-- Langkah 5 -->
+<section class="block step" id="langkah-5" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>5</span></div>
+    <div class="block-title">
+      <h2>Bandingkan dengan Silhouette Score</h2>
+      <div class="chips"><span class="chip">±9 menit</span><span class="chip new">silhouette_score</span><span class="chip">fit_predict</span></div>
+    </div>
+  </div>
+  <p>Silhouette baru bisa dihitung mulai K = 2, karena butuh minimal dua cluster untuk dibandingkan.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 5" data-copy="off">
+<script type="text/plain">
+from sklearn.metrics import silhouette_score
+
+daftar_k_sil = range(2, 11)
+skor_sil = []
+for k in daftar_k_sil:
+    model = KMeans(n_clusters=k, n_init=10, random_state=42)
+    label = model.fit_predict(X_scaled)
+    skor_sil.append(silhouette_score(X_scaled, label))
+
+plt.plot(daftar_k_sil, skor_sil, marker="o")
+plt.xlabel("Jumlah cluster (K)")
+plt.ylabel("Silhouette score")
+plt.title("Silhouette Score")
+plt.show()
+
+for k, s in zip(daftar_k_sil, skor_sil):
+    print(f"K = {k}: silhouette = {s:.3f}")
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>fit_predict(X_scaled)</code></td><td>Menjalankan K-Means sekaligus mengembalikan nomor cluster setiap baris.</td></tr>
+        <tr><td><code>silhouette_score(X_scaled, label)</code></td><td>Rata-rata nilai silhouette semua titik (lihat A5).</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b> nilai tertinggi di <b>K = 5 (±0,478)</b>, disusul K = 4 (±0,461). Elbow dan Silhouette sama-sama mendukung K = 5.</p>
+  <div class="callout warn">
+    <span class="callout-label">Jangan otomatis memilih K dengan silhouette tertinggi</span>
+    <p>Di data lain, silhouette tertinggi sering jatuh di K = 2 karena data terbelah kasar menjadi dua. Dua segmen jarang berguna untuk tim pemasaran. Lihat juga Elbow dan apakah cluster-nya bisa dijelaskan (Langkah 8).</p>
+  </div>
+</section>
+
+<!-- Langkah 6 -->
+<section class="block step" id="langkah-6" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>6</span></div>
+    <div class="block-title">
+      <h2>Latih model akhir dengan K pilihanmu</h2>
+      <div class="chips"><span class="chip">±6 menit</span><span class="chip">n_clusters</span><span class="chip">labels</span></div>
+    </div>
+  </div>
+  <p>Simpan nomor cluster setiap pelanggan sebagai kolom baru di <code>df</code>.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 6" data-copy="off">
+<script type="text/plain">
+K = 5  # ganti sesuai pilihanmu dari Langkah 4 dan 5
+
+kmeans = KMeans(n_clusters=K, n_init=10, random_state=42)
+df["Cluster"] = kmeans.fit_predict(X_scaled)
+
+print("Silhouette:", round(silhouette_score(X_scaled, df["Cluster"]), 3))
+df["Cluster"].value_counts().sort_index()
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>K = 5</code></td><td>Satu tempat untuk mengganti K. Langkah 7 dan 8 ikut memakai nilai ini.</td></tr>
+        <tr><td><code>df["Cluster"] = ...</code></td><td>Kolom baru berisi nomor cluster 0 sampai K − 1.</td></tr>
+        <tr><td><code>value_counts().sort_index()</code></td><td>Jumlah pelanggan di tiap cluster.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b> silhouette ±0,478 dan lima cluster berisi masing-masing 32 sampai 48 pelanggan. Tidak ada cluster yang isinya hanya 1 atau 2 orang.</p>
+</section>
+
+<!-- Langkah 7 -->
+<section class="block step" id="langkah-7" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>7</span></div>
+    <div class="block-title">
+      <h2>Gambar hasilnya dengan bantuan PCA</h2>
+      <div class="chips"><span class="chip">±9 menit</span><span class="chip new">PCA</span><span class="chip">visualisasi</span></div>
+    </div>
+  </div>
+  <p>Data kita punya 6 fitur, sedangkan layar hanya 2 dimensi. <b>PCA</b> (<i>Principal Component Analysis</i>) adalah teknik yang <b>memadatkan</b> banyak fitur menjadi sedikit sumbu baru, sambil mempertahankan sebanyak mungkin informasi. Di sini PCA hanya dipakai untuk menggambar. K-Means tetap dijalankan pada 6 fitur aslinya.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 7" data-copy="off">
+<script type="text/plain">
+from sklearn.decomposition import PCA
+
+pca = PCA(n_components=2)
+X_pca = pca.fit_transform(X_scaled)
+pusat_pca = pca.transform(kmeans.cluster_centers_)
+
+plt.figure(figsize=(7, 5))
+for c in range(K):
+    anggota = X_pca[df["Cluster"] == c]
+    plt.scatter(anggota[:, 0], anggota[:, 1], s=25, label=f"Cluster {c}")
+plt.scatter(pusat_pca[:, 0], pusat_pca[:, 1], c="black", marker="X", s=200, label="Centroid")
+plt.xlabel("PC1")
+plt.ylabel("PC2")
+plt.title(f"Hasil K-Means (K = {K}) setelah dipadatkan dengan PCA")
+plt.legend()
+plt.show()
+
+print("Informasi yang tertangkap PC1 + PC2:", round(pca.explained_variance_ratio_.sum(), 2))
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>PCA(n_components=2)</code></td><td>Padatkan menjadi 2 sumbu baru, PC1 dan PC2.</td></tr>
+        <tr><td><code>pca.transform(kmeans.cluster_centers_)</code></td><td>Centroid juga dipadatkan dengan cara yang sama supaya bisa digambar di bidang yang sama.</td></tr>
+        <tr><td><code>X_pca[df["Cluster"] == c]</code></td><td>Ambil titik yang termasuk cluster <code>c</code> saja.</td></tr>
+        <tr><td><code>explained_variance_ratio_.sum()</code></td><td>Berapa bagian informasi asli yang masih terwakili kedua sumbu.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b> lima gerombolan titik berwarna dengan tanda X hitam di tengah masing-masing. Informasi yang tertangkap ±0,75, artinya gambar ini mewakili sekitar 75% variasi data asli.</p>
+  <div class="callout">
+    <span class="callout-label">PC1 dan PC2 tidak punya satuan</span>
+    <p>Keduanya adalah campuran dari keenam fitur, jadi jangan dibaca sebagai "pendapatan" atau "usia". Untuk memahami arti tiap cluster, pakai profil di langkah berikutnya.</p>
+  </div>
+</section>
+
+<!-- Langkah 8 -->
+<section class="block step" id="langkah-8" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>8</span></div>
+    <div class="block-title">
+      <h2>Profil tiap cluster dan beri nama</h2>
+      <div class="chips"><span class="chip">±11 menit</span><span class="chip">groupby</span><span class="chip">profil cluster</span><span class="chip">interpretasi</span></div>
+    </div>
+  </div>
+  <p>Inilah jawaban untuk manajer di A1. Hitung rata-rata setiap fitur per cluster.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 8" data-copy="off">
+<script type="text/plain">
+profil = df.groupby("Cluster")[FITUR].mean().round(1)
+profil["Jumlah"] = df["Cluster"].value_counts().sort_index()
+profil
+</script>
+  </div>
+  <p>Angka mentah kadang sulit dibandingkan antarfitur. Versi terstandardisasi lebih mudah dibaca: positif berarti di atas rata-rata semua pelanggan, negatif berarti di bawah.</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 8" data-note="Sel baru di bawahnya" data-copy="off">
+<script type="text/plain">
+profil_z = pd.DataFrame(X_scaled, columns=FITUR).groupby(df["Cluster"]).mean().round(2)
+profil_z.style.background_gradient(cmap="RdBu_r", vmin=-2, vmax=2)
+</script>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Baris</th><th>Fungsinya</th></tr></thead>
+      <tbody>
+        <tr><td><code>groupby("Cluster")[FITUR].mean()</code></td><td>Rata-rata setiap fitur, dipisah per cluster.</td></tr>
+        <tr><td><code>groupby(df["Cluster"])</code> pada <code>X_scaled</code></td><td>Rata-rata dalam satuan z-score.</td></tr>
+        <tr><td><code>background_gradient(cmap="RdBu_r", ...)</code></td><td>Warnai sel: merah = di atas rata-rata, biru = di bawah.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Hasil di modul ini (nomor cluster di layarmu bisa berbeda):</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Cluster</th><th>Usia</th><th>Pendapatan</th><th>Skor Belanja</th><th>Frek. Kunjungan</th><th>Rata-rata Transaksi</th><th>Lama Member</th><th>Jumlah</th><th>Nama yang diusulkan</th></tr></thead>
+      <tbody>
+        <tr><td>0</td><td>26,9</td><td>91,6</td><td>81,2</td><td>9,7</td><td>496,1</td><td>20,2</td><td>38</td><td>Muda Konsumtif</td></tr>
+        <tr><td>1</td><td>21,2</td><td>30,3</td><td>33,8</td><td>6,0</td><td>76,7</td><td>12,4</td><td>45</td><td>Pelajar Hemat</td></tr>
+        <tr><td>2</td><td>39,2</td><td>117,7</td><td>57,8</td><td>14,2</td><td>644,7</td><td>48,6</td><td>48</td><td>Keluarga Rutin</td></tr>
+        <tr><td>3</td><td>38,4</td><td>279,1</td><td>85,3</td><td>7,8</td><td>1.502,8</td><td>74,2</td><td>32</td><td>Pelanggan Premium</td></tr>
+        <tr><td>4</td><td>44,3</td><td>209,2</td><td>25,7</td><td>3,5</td><td>369,7</td><td>62,1</td><td>37</td><td>Mapan Hemat</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Cara membacanya, misalnya cluster 4: usianya paling tua dan pendapatannya tinggi, tapi skor belanja dan frekuensi kunjungannya paling rendah. Mereka mampu, tapi jarang datang dan jarang belanja banyak. Nama yang cocok: <b>Mapan Hemat</b>.</p>
+  <p>Sekarang beri nama cluster-mu sendiri berdasarkan profil di layarmu:</p>
+  <div class="cb" data-lang="python" data-file="Sel Colab · Langkah 8" data-note="Sesuaikan nama dengan profil di layarmu" data-copy="off">
+<script type="text/plain">
+NAMA_SEGMEN = {
+    0: "Muda Konsumtif",
+    1: "Pelajar Hemat",
+    2: "Keluarga Rutin",
+    3: "Pelanggan Premium",
+    4: "Mapan Hemat",
+}
+df["Segmen"] = df["Cluster"].map(NAMA_SEGMEN)
+df["Segmen"].value_counts()
+</script>
+  </div>
+  <div class="callout warn">
+    <span class="callout-label">Nomor cluster tidak punya arti</span>
+    <p>Cluster 0 bukan "yang paling penting" dan cluster 4 bukan "yang paling buruk". Nomor hanya label urutan dari algoritma dan bisa tertukar kalau versi scikit-learn atau datanya berbeda. Selalu tentukan nama dari <b>profil</b>, jangan dari nomor.</p>
+  </div>
+  <p><b>Hasil yang seharusnya terlihat:</b> tabel profil dengan warna merah-biru, dan kolom <code>Segmen</code> berisi nama yang kamu buat sendiri.</p>
+  <div class="callout quiz">
+    <span class="callout-label">Coba jawab</span>
+    <p>Promo "diskon tas bermerek" dari cerita A1 sebaiknya dikirim ke segmen mana? Segmen mana yang lebih cocok diberi promo paket belanja bulanan?</p>
+    <details class="answer">
+      <summary>Lihat jawaban</summary>
+      <p>Tas bermerek cocok untuk <b>Pelanggan Premium</b>: pendapatan dan rata-rata transaksinya paling tinggi, dan skor belanjanya tinggi. Paket belanja bulanan cocok untuk <b>Keluarga Rutin</b>, yang frekuensi kunjungannya paling tinggi.</p>
+    </details>
+  </div>
+</section>
+
+<!-- Langkah 9 -->
+<section class="block step" id="langkah-9" data-step>
+  <div class="block-head">
+    <div class="block-num"><span>9</span></div>
+    <div class="block-title">
+      <h2>Self-check sebelum selesai</h2>
+      <div class="chips"><span class="chip">±3 menit</span></div>
+    </div>
+  </div>
+  <ul class="checklist">
+    <li><label><input type="checkbox" id="sc-1"><span>Notebook tersimpan di Drive (judul tab diawali "Copy of", bukan versi asli dari GitHub).</span></label></li>
+    <li><label><input type="checkbox" id="sc-2"><span>Semua sel bisa dijalankan berurutan dari atas tanpa error (menu <b>Runtime → Run all</b>).</span></label></li>
+    <li><label><input type="checkbox" id="sc-3"><span>Ada grafik Elbow, grafik Silhouette, dan scatter PCA.</span></label></li>
+    <li><label><input type="checkbox" id="sc-4"><span>Kamu bisa menjelaskan alasan memilih K dengan satu kalimat.</span></label></li>
+    <li><label><input type="checkbox" id="sc-5"><span>Setiap cluster punya nama yang sesuai dengan profilnya.</span></label></li>
+  </ul>
+</section>
+
+<!-- ============================== PENUTUP ============================== -->
+<section class="block" id="checklist">
+  <h2>Checklist akhir sesi</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox" id="end-1"><span>Aku bisa menjelaskan kenapa clustering termasuk unsupervised learning.</span></label></li>
+    <li><label><input type="checkbox" id="end-2"><span>Aku bisa menghitung jarak Euclidean dan menjelaskan langkah assignment dan update centroid.</span></label></li>
+    <li><label><input type="checkbox" id="end-3"><span>Aku tahu kenapa data perlu distandardisasi sebelum K-Means.</span></label></li>
+    <li><label><input type="checkbox" id="end-4"><span>Aku bisa memakai Elbow dan Silhouette untuk memilih K, dan tahu keduanya hanya petunjuk.</span></label></li>
+    <li><label><input type="checkbox" id="end-5"><span>Aku bisa membaca profil cluster dan memberinya nama yang bermakna.</span></label></li>
+  </ul>
+  <p>Kalau semua tercentang, kamu sudah punya alur lengkap segmentasi dengan K-Means, dari data mentah sampai rekomendasi untuk tim pemasaran.</p>
+</section>
+
+<!-- Tantangan tambahan -->
+<section class="block" id="tantangan">
+  <h2>Tantangan tambahan (opsional)</h2>
+  <ol class="steps-list">
+    <li><b>Data mahasiswa.</b> Ganti <code>URL</code> dengan <code>https://raw.githubusercontent.com/reshameir/modul-praktis-data-mining/main/public/data/performa-mahasiswa.csv</code> dan <code>FITUR</code> dengan kolom-kolom di file itu. Berapa K yang disarankan, dan kelompok mahasiswa mana yang perlu pendampingan? <i>Petunjuk: cek dulu nama kolomnya dengan <code>df.columns</code>.</i></li>
+    <li><b>Fitur lebih sedikit.</b> Ulangi praktik hanya dengan <code>["Pendapatan", "Skor Belanja"]</code>. Apakah K yang disarankan berubah? Bandingkan hasilnya dengan visual di A5.</li>
+    <li><b>Tanpa standardisasi.</b> Jalankan Langkah 4 sampai 8 memakai <code>X</code> (bukan <code>X_scaled</code>). Fitur mana yang paling menentukan cluster? Hubungkan dengan A3.</li>
+  </ol>
+</section>
+
+<!-- Troubleshooting -->
+<section class="block" id="troubleshooting">
+  <h2>Troubleshooting</h2>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Masalah</th><th>Kemungkinan penyebab dan solusi</th></tr></thead>
+      <tbody>
+        <tr><td><code>HTTPError</code> atau <code>URLError</code> saat <code>read_csv</code></td><td>Koneksi internet putus atau URL salah ketik. Periksa URL huruf demi huruf, terutama bagian <code>raw.githubusercontent.com</code>, lalu jalankan ulang sel.</td></tr>
+        <tr><td><code>KeyError: 'Skor Belanja'</code></td><td>Nama kolom di <code>FITUR</code> tidak persis sama dengan di CSV. Huruf besar-kecil dan spasi harus sama. Cek dengan <code>df.columns</code>.</td></tr>
+        <tr><td><code>NameError: name 'X_scaled' is not defined</code></td><td>Sel sebelumnya belum dijalankan, atau runtime ter-reset. Jalankan ulang dari atas dengan <b>Runtime → Run all</b>.</td></tr>
+        <tr><td>Semua yang diketik hilang setelah tab ditutup</td><td>Kamu mengetik di notebook asli dari GitHub, bukan salinan. Selalu <b>File → Save a copy in Drive</b> di awal (Langkah 1).</td></tr>
+        <tr><td>Grafik Elbow tidak punya siku yang jelas</td><td>Wajar untuk beberapa data. Andalkan Silhouette dan kemampuan menjelaskan cluster. Cek juga apakah kamu lupa standardisasi.</td></tr>
+        <tr><td>Cluster-nya terlihat seperti potongan sejajar mengikuti satu fitur</td><td>Hampir pasti kamu memakai <code>X</code> (belum distandardisasi), bukan <code>X_scaled</code>.</td></tr>
+        <tr><td>Nomor cluster atau angka sedikit berbeda dari modul</td><td>Versi scikit-learn berbeda. Bandingkan polanya lewat profil, bukan nomornya.</td></tr>
+        <tr><td><code>ValueError: Number of labels is 1</code> di <code>silhouette_score</code></td><td>Silhouette dihitung untuk K = 1. Pastikan <code>daftar_k_sil</code> dimulai dari 2.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Kode lengkap -->
+<section class="block" id="kode-lengkap">
+  <h2>Kode lengkap</h2>
+  <p>Gabungan semua langkah, untuk membandingkan dengan notebook-mu. Di Colab, setiap bagian bertanda <code># Langkah</code> adalah sel tersendiri.</p>
+  <div class="cb" data-lang="python" data-file="Kode lengkap · praktik K-Means" data-copy="off">
+<script type="text/plain">
+# Langkah 2 · Muat data pelanggan
+import pandas as pd
+
+URL = "https://raw.githubusercontent.com/reshameir/modul-praktis-data-mining/main/public/data/pelanggan-mall.csv"
+df = pd.read_csv(URL)
+df.head()
+
+df.describe().round(1)
+
+# Langkah 3 · Pilih fitur dan standardisasi
+from sklearn.preprocessing import StandardScaler
+
+FITUR = ["Usia", "Pendapatan", "Skor Belanja", "Frekuensi Kunjungan", "Rata-rata Transaksi", "Lama Member"]
+X = df[FITUR]
+
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+pd.DataFrame(X_scaled, columns=FITUR).describe().round(2)
+
+# Langkah 4 · Elbow Method
+import matplotlib.pyplot as plt
+from sklearn.cluster import KMeans
+
+daftar_k = range(1, 11)
+wcss = []
+for k in daftar_k:
+    model = KMeans(n_clusters=k, n_init=10, random_state=42)
+    model.fit(X_scaled)
+    wcss.append(model.inertia_)
+
+plt.plot(daftar_k, wcss, marker="o")
+plt.xlabel("Jumlah cluster (K)")
+plt.ylabel("WCSS (inertia)")
+plt.title("Elbow Method")
+plt.show()
+
+# Langkah 5 · Silhouette Score
+from sklearn.metrics import silhouette_score
+
+daftar_k_sil = range(2, 11)
+skor_sil = []
+for k in daftar_k_sil:
+    model = KMeans(n_clusters=k, n_init=10, random_state=42)
+    label = model.fit_predict(X_scaled)
+    skor_sil.append(silhouette_score(X_scaled, label))
+
+plt.plot(daftar_k_sil, skor_sil, marker="o")
+plt.xlabel("Jumlah cluster (K)")
+plt.ylabel("Silhouette score")
+plt.title("Silhouette Score")
+plt.show()
+
+for k, s in zip(daftar_k_sil, skor_sil):
+    print(f"K = {k}: silhouette = {s:.3f}")
+
+# Langkah 6 · Model akhir
+K = 5  # ganti sesuai pilihanmu dari Langkah 4 dan 5
+
+kmeans = KMeans(n_clusters=K, n_init=10, random_state=42)
+df["Cluster"] = kmeans.fit_predict(X_scaled)
+
+print("Silhouette:", round(silhouette_score(X_scaled, df["Cluster"]), 3))
+df["Cluster"].value_counts().sort_index()
+
+# Langkah 7 · Visualisasi dengan PCA
+from sklearn.decomposition import PCA
+
+pca = PCA(n_components=2)
+X_pca = pca.fit_transform(X_scaled)
+pusat_pca = pca.transform(kmeans.cluster_centers_)
+
+plt.figure(figsize=(7, 5))
+for c in range(K):
+    anggota = X_pca[df["Cluster"] == c]
+    plt.scatter(anggota[:, 0], anggota[:, 1], s=25, label=f"Cluster {c}")
+plt.scatter(pusat_pca[:, 0], pusat_pca[:, 1], c="black", marker="X", s=200, label="Centroid")
+plt.xlabel("PC1")
+plt.ylabel("PC2")
+plt.title(f"Hasil K-Means (K = {K}) setelah dipadatkan dengan PCA")
+plt.legend()
+plt.show()
+
+print("Informasi yang tertangkap PC1 + PC2:", round(pca.explained_variance_ratio_.sum(), 2))
+
+# Langkah 8 · Profil dan nama cluster
+profil = df.groupby("Cluster")[FITUR].mean().round(1)
+profil["Jumlah"] = df["Cluster"].value_counts().sort_index()
+profil
+
+profil_z = pd.DataFrame(X_scaled, columns=FITUR).groupby(df["Cluster"]).mean().round(2)
+profil_z.style.background_gradient(cmap="RdBu_r", vmin=-2, vmax=2)
+
+NAMA_SEGMEN = {
+    0: "Muda Konsumtif",
+    1: "Pelajar Hemat",
+    2: "Keluarga Rutin",
+    3: "Pelanggan Premium",
+    4: "Mapan Hemat",
+}
+df["Segmen"] = df["Cluster"].map(NAMA_SEGMEN)
+df["Segmen"].value_counts()
+</script>
+  </div>
+  <p><i>Modul Praktis K-Means · Penambangan Data (F12.76504) · Sistem Informasi · Universitas Dian Nuswantoro</i></p>
 </section>

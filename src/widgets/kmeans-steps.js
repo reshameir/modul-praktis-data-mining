@@ -338,20 +338,23 @@ export async function mount(el) {
     );
   }
 
+  /* Ganti dataset bawaan beserta setelan awal yang cocok untuknya. */
+  function useDataset(key) {
+    state.datasetKey = key;
+    [state.x, state.y] = DATASETS[key].default2d;
+    if (state.source !== "bawaan") return;
+    const fixed = DATASETS[key].initialCentroids;
+    state.k = fixed ? fixed.length : key === "mall" ? 5 : 4;
+    state.scale = !fixed; // contoh slide dihitung tanpa standardisasi, sama dengan hitungan tangan
+    state.init = fixed ? "tetap" : state.init === "tetap" ? "k-means++" : state.init;
+  }
+
   el.addEventListener("change", (e) => {
     const key = e.target.dataset.k;
     if (!key) return;
     if (key === "source") state.source = e.target.value;
-    else if (key === "datasetKey") {
-      state.datasetKey = e.target.value;
-      [state.x, state.y] = DATASETS[state.datasetKey].default2d;
-      if (state.source === "bawaan") {
-        const fixed = DATASETS[state.datasetKey].initialCentroids;
-        state.k = fixed ? fixed.length : state.datasetKey === "mall" ? 5 : 4;
-        state.scale = !fixed; // contoh slide dihitung tanpa standardisasi, sama dengan hitungan tangan
-        state.init = fixed ? "tetap" : state.init === "tetap" ? "k-means++" : state.init;
-      }
-    } else if (key === "n") state.n = Number(e.target.value);
+    else if (key === "datasetKey") useDataset(e.target.value);
+    else if (key === "n") state.n = Number(e.target.value);
     else if (key === "k") state.k = Math.max(2, Math.min(MAX_CLUSTERS, Math.round(Number(e.target.value)) || 2));
     else if (key === "scale") state.scale = e.target.checked;
     else state[key] = e.target.value;
@@ -371,6 +374,18 @@ export async function mount(el) {
     if (section.open && scan) drawScan();
   });
 
+  /* Preset dari halaman modul, supaya widget yang sama bisa dipasang beberapa
+     kali dengan titik awal berbeda:
+       data-dataset="slide|mall|mahasiswa"  data-x="..." data-y="..."
+       data-scale="on|off"  data-panel="open" (panel Cari K langsung terbuka) */
+  const preset = el.dataset;
+  if (preset.dataset && DATASETS[preset.dataset]) useDataset(preset.dataset);
+  const names = DATASETS[state.datasetKey].features.map((f) => f.name);
+  if (names.includes(preset.x) && preset.x !== (preset.y ?? state.y)) state.x = preset.x;
+  if (names.includes(preset.y) && preset.y !== state.x) state.y = preset.y;
+  if (preset.scale === "on" || preset.scale === "off") state.scale = preset.scale === "on";
+
   syncControls();
   compute();
+  if (preset.panel === "open") section.open = true;
 }

@@ -10,9 +10,9 @@ Bedanya dengan situs modul Pemrograman Web Dasar (PWEB): modul disusun **per cas
 
 **Sumber kebenaran:** `project-brief.md` (tujuan, cakupan case, kelayakan, rekomendasi). Baca dulu.
 
-## 2. Status saat ini (2026-11-28)
+## 2. Status saat ini (2026-11-29)
 
-- **Sesi 1 pilot selesai:** `git init`, scaffold Astro 7, layout + design system + registry per case disalin dari PWEB. Portal (`/`) dan halaman kerangka `/kmeans/` sudah ter-build. Belum ada widget, belum ada isi materi.
+- **Pilot K-Means sesi 1–6 selesai.** Halaman `/kmeans/` berisi modul lengkap (Bagian A konsep + 3 widget, Bagian B 9 langkah praktik di Colab). **Belum ditinjau dosen** dan belum di-deploy ke Vercel.
 - Bahan acuan yang sudah ada di repo:
   - RPS: `docs/F12.76504 - Penambangan Data.pdf`. Di RPS, K-Means ada di Minggu 9–11 (Sub-CPMK 2.2). Tugasnya Elbow + K-Means + Silhouette, dataset yang disarankan Iris atau Mall Customer, dikumpulkan di Kulino.
   - Kode Streamlit "K-Means Interactive Lab": `referensi/kmeans/` (`app.py` + `lab/`). Algoritma acuan ada di `lab/kmeans.py`.
@@ -28,10 +28,12 @@ Satu sesi = satu hasil terlihat, masing-masing kurang dari 3 jam.
 3. ~~Scatter 2D + pemutar langkah + dataset bawaan.~~ Selesai: widget `kmeans-steps` di `/kmeans/`. Komponen bersama ada di `src/widgets/` (`scatter2d.js`, `step-player.js`). Dataset bawaan di `src/lib/datasets.js`. Plotly memakai bundle `plotly.js-basic-dist-min` (tanpa 3D) yang dimuat lazy.
 4. ~~Kanvas kuas sebagai sumber data.~~ Selesai: `src/widgets/data-canvas.js` (kuas semprot, titik, penghapus, urungkan, contoh acak; Pointer Events + `touch-action: none`; maks 500 titik). Titik disimpan ternormalisasi lalu diubah ke format Dataset lewat `fromCanvasPoints()`. Mode berlabel (untuk klasifikasi) belum dibuat.
 5. ~~Grafik Elbow + Silhouette.~~ Selesai: `src/lib/evaluation.js` (silhouette identik dengan scikit-learn, `scanK` dengan 10 inisialisasi per K, deteksi siku kneedle seperti Lab). Panel lipat "Cari K optimal" di widget `kmeans-steps` memakai data yang sama, termasuk gambar sendiri. Klik K di grafik mengganti K di pemutar langkah. Grafik garis per K jadi komponen bersama `src/widgets/k-chart.js`.
-6. Isi teks modul + tombol "Open in Colab".
+6. ~~Isi teks modul + tombol "Open in Colab".~~ Selesai: draf sumber `docs/modul-kmeans.md` (format skill modul-praktikum-writer), diubah ke `src/modules/kmeans/content.html` dengan 5 visual SVG inline (class `.fig` di `widgets.css`, ikut tema; versi tegak untuk HP). Widget `kmeans-steps` dipasang 3 kali dengan preset `data-dataset`, `data-x`, `data-y`, `data-scale`, `data-panel`. Dataset praktik `public/data/*.csv` dibuat `npm run data:csv` (generator widget, seed 42) dan dimuat Colab lewat `raw.githubusercontent.com`, jadi harus sudah di-push. Template Colab: `notebooks/kmeans-praktik.ipynb` (sel `# TODO`). Blok kode Python memakai `src/scripts/code-block.js` + `highlight.js` (versi ringkas PWEB).
 7. Nanti: 3D, upload CSV, PCA + profiling.
 
 Kalau setelah sesi 3 ritmenya terasa terlalu berat, tinjau ulang skala ide (lihat §4).
+
+Berikutnya (belum dijadwalkan): tinjauan dosen, deploy Vercel, uji sentuh/scroll di HP sungguhan, lalu PRD.
 
 ## 2a. Struktur kode
 
@@ -42,13 +44,15 @@ src/
   pages/index.astro       portal: kartu case dari registry
   pages/[id]/index.astro  satu halaman per case "available"
   modules/<id>/           content.html (isi, diimpor ?raw) + config.ts (toc, config)
-  scripts/                util, theme, nav, progress (disalin dari PWEB, prefix localStorage pdm-)
+  scripts/                util, theme, nav, progress (disalin dari PWEB, prefix localStorage pdm-), code-block + highlight (python, text)
   lib/                    algoritma & data murni tanpa DOM, bisa diuji di Node: kmeans.js, scaler.js, datasets.js
   widgets/                widget interaktif (pakai DOM + Plotly): komponen bersama + widget per case
   scripts/widgets.js      pemasang widget: <div data-widget="nama"> dimuat lazy saat mendekati layar
   styles/                 base.css, portal.css, widgets.css (accent teal + palet cluster, lihat docs/design-system.md)
 tests/                    node:test; fixtures/ berisi hasil scikit-learn untuk dibandingkan
-scripts/                  buat_fixture_*.py: pembuat fixture dari scikit-learn (dijalankan lewat uv)
+scripts/                  buat_fixture_*.py (fixture scikit-learn, lewat uv), buat-csv-dataset.mjs (CSV praktik)
+public/data/              CSV dataset praktik untuk Colab (hasil npm run data:csv; jangan diedit tangan)
+notebooks/                template Colab per case (dibuka lewat tombol Open in Colab)
 uji-stlite/               catatan uji cepat stlite; bukan bagian situs
 referensi/kmeans/         kode Streamlit acuan; bukan bagian situs
 ```
@@ -58,6 +62,8 @@ Aturan mengikat:
 - `steps` di registry harus sama dengan jumlah `.step[data-step]` di `content.html` case itu.
 - Case `available` wajib punya `src/modules/<id>/content.html` dan `config.ts`; build gagal kalau tidak ada.
 - Case pengayaan berstatus `hidden` sampai ada arahan dosen.
+- Isi modul punya dua salinan: `docs/modul-<id>.md` (draf yang ditinjau) dan `content.html` (yang tampil). Ubah keduanya, dan jaga kode di blok praktik sama dengan Kode lengkap.
+- Angka "hasil yang seharusnya terlihat" di modul berasal dari menjalankan Kode lengkap dengan scikit-learn. Kalau dataset atau generatornya berubah, jalankan ulang dan perbarui angkanya.
 
 - Algoritma baru untuk widget ditulis di `src/lib/` tanpa akses DOM, lalu divalidasi terhadap scikit-learn lewat fixture (pola: `scripts/buat_fixture_kmeans.py` + `tests/kmeans.test.mjs`). Validasi memakai centroid/parameter awal yang sama, karena RNG JS (mulberry32) tidak sama dengan numpy.
 - Widget baru: tambahkan entri di `LOADERS` (`src/scripts/widgets.js`) dan modul `src/widgets/<nama>.js` yang mengekspor `mount(el)`. Semua sumber data memakai format Dataset di `src/lib/datasets.js`.

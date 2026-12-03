@@ -8,7 +8,8 @@
    Lab Streamlit). Mode gelap memakai langkah gelapnya sendiri, bukan dibalik.
    Uji semua-pasangan hanya lolos untuk 3 warna pertama, jadi identitas cluster
    SELALU dibawa juga oleh simbol marker + label C1..Ck (lihat scatter2d.js). */
-.viz {
+.viz,
+.fig {
   --series-1: #257de0;
   --series-2: #f47230;
   --series-3: #00b894;
@@ -25,7 +26,8 @@
   --viz-unassigned: #9a958c;
 }
 @media (prefers-color-scheme: dark) {
-  :root:where(:not([data-theme="light"])) .viz {
+  :root:where(:not([data-theme="light"])) .viz,
+  :root:where(:not([data-theme="light"])) .fig {
     --series-1: #338ced;
     --series-2: #e76624;
     --series-3: #00a888;
@@ -39,7 +41,8 @@
     --viz-unassigned: #85818a;
   }
 }
-:root[data-theme="dark"] .viz {
+:root[data-theme="dark"] .viz,
+:root[data-theme="dark"] .fig {
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
@@ -231,3 +234,71 @@
 .viz-kplot { min-height: 240px; }
 @media (max-width: 640px) { .viz-k-grid { grid-template-columns: 1fr; } }
 .viz-more > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--muted); margin-bottom: 8px; }
+
+/* ---------- Visual statis (SVG inline di content.html) ----------
+   Memakai token yang sama dengan widget supaya ikut tema. Identitas kelompok
+   dibawa bentuk marker + label, bukan warna saja. */
+.fig {
+  margin: 20px 0;
+  padding: 14px 16px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.fig svg { display: block; width: 100%; height: auto; margin: 0 auto; font-family: var(--font); overflow: visible; }
+.fig.narrow svg { max-width: 560px; }
+.fig figcaption { margin-top: 8px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.fig text { font-size: 13px; fill: var(--text); }
+.fig text.mut { fill: var(--muted); }
+.fig text.b { font-weight: 700; }
+.fig text.sm { font-size: 11.5px; }
+.fig .ax { stroke: var(--viz-axis); stroke-width: 1.5; fill: none; }
+.fig .gr { stroke: var(--viz-grid); stroke-width: 1; fill: none; }
+.fig .ln { stroke: var(--muted); stroke-width: 1.6; fill: none; }
+.fig .dash { stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 5 4; fill: none; }
+.fig .acc-ln { stroke: var(--accent); stroke-width: 2.5; fill: none; }
+.fig .acc { fill: var(--accent); }
+.fig .box { fill: var(--surface-2); stroke: var(--border); stroke-width: 1.2; }
+.fig .box-acc { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.fig .pt { stroke: var(--surface); stroke-width: 1.2; }
+.fig .un { fill: var(--viz-unassigned); }
+.fig .s1 { fill: var(--series-1); }
+.fig .s2 { fill: var(--series-2); }
+.fig .s3 { fill: var(--series-3); }
+.fig .s4 { fill: var(--series-4); }
+.fig .arrow { fill: var(--muted); }
+
+/* Visual berpasangan (sebelum/sesudah): berdampingan di laptop, menumpuk di HP. */
+.fig-pair { display: flex; align-items: center; gap: 6px; }
+.fig-pair svg { flex: 1 1 0; min-width: 0; }
+.fig-arrow { flex: none; font-weight: 700; font-size: 13px; color: var(--muted); text-align: center; }
+.fig-arrow .v, .fig .v-tall { display: none; }
+@media (max-width: 640px) {
+  .fig-pair { flex-direction: column; }
+  .fig-pair svg { width: 100%; max-width: 380px; flex: none; }
+  .fig-arrow .h { display: none; }
+  .fig-arrow .v { display: inline; }
+  .fig .v-wide { display: none; }
+  .fig .v-tall { display: block; max-width: 380px; }
+  /* Visual sempit diperkecil ±0,6x di HP: teksnya diperbesar supaya tetap terbaca. */
+  .fig.narrow text { font-size: 19px; }
+  .fig.narrow text.sm { font-size: 17px; }
+}
+
+/* ---------- Tombol Open in Colab ---------- */
+.colab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 700;
+  font-size: 14.5px;
+  text-decoration: none;
+}
+.colab-btn:hover { filter: brightness(1.08); text-decoration: none; }
+.colab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.colab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0; }
+.colab-row small { color: var(--muted); font-size: 13px; }
