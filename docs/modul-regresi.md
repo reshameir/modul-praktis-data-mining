@@ -16,7 +16,7 @@
 
 **Komponen:** callout `> [!INFO]`, `> [!KONSEP]`, `> [!WARN]`, `> [!OK]`; `[[COBA JAWAB]]`; `[[CHECKLIST id=...]]`; `[[TANDAI SELESAI]]` otomatis di akhir tiap langkah Bagian B; `[[VISUAL: ...]]`.
 
-**Widget:** belum ada. Case ini terbit dulu dengan teks, visual statis, dan Colab. Ide widget untuk sesi lain: garis regresi yang bisa digeser (a dan b), residual dan kotak e² tampil langsung, tombol "garis terbaik", klik untuk menambah outlier. Komponen `scatter2d` dan `data-canvas` bisa dipakai ulang.
+**Widget `[[WIDGET: regresi-garis ...]]`:** garis regresi yang ujungnya bisa digeser, residual dan kotak e² tampil langsung, tombol "Pakai garis terbaik", centang outlier hari ke-3, dan klik untuk menambah titik. Data: contoh slide suhu vs cacat. Dipasang dua kali: di A3 (`metrics=sse`, tabel a, b, Σe, Σe²) dan di A4 (`metrics=all`, tabel MAE, MSE, RMSE, R²). Algoritmanya `src/lib/regresi.js`, divalidasi terhadap scikit-learn.
 
 **Visual statis `[[VISUAL: ...]]`:** SVG inline di `content.html`, memakai token warna situs, ikut tema terang/gelap. Pemilik situs boleh mengganti dengan gambar sendiri.
 
@@ -24,7 +24,7 @@
 
 **Data praktik:** `public/data/tiket-helpdesk.csv` (300 tiket; kolom ID, Antrean, Teknisi, Prioritas, Durasi). Dibuat `npm run data:csv` dari `src/lib/regresi-data.js`, seed 42. Hubungan yang ditanam: Durasi = 4,5 + 0,45·Antrean − 0,6·Teknisi + efek Prioritas (Rendah +2, Sedang 0, Tinggi −2) + noise N(0; 1,5), ditambah 9 tiket "menunggu vendor" (+8 sampai 16 jam) tanpa kolom penanda. Dimuat di Colab lewat `raw.githubusercontent.com` (repo publik).
 
-**Notebook template:** `notebooks/regresi-praktik.ipynb`, dibuka lewat tombol "Open in Colab". Isinya judul langkah, instruksi singkat, dan sel kosong `# TODO`. Kode lengkap hanya ada di modul.
+**Notebook template:** `notebooks/regresi-praktik.ipynb`, dibuka lewat tombol "Open in Colab". Isinya judul langkah, instruksi singkat, dan sel `# TODO` berisi kerangka kode: bagian penting (nama kolom, label sumbu, fungsi inti seperti `fit`, `predict`, `coef_`, isi rumus) diganti `___` untuk diisi mahasiswa, sisanya (terutama kode grafik matplotlib) sudah tertulis. Kerangka harus cocok baris per baris dengan blok kode di modul. Kode lengkap hanya ada di modul.
 
 **Asumsi tentang mahasiswa:** sudah bisa membuka Google Colab dan menjalankan sel, sudah kenal `pandas` dasar dan `matplotlib` (case Pengenalan Python, EDA). Sudah memakai scikit-learn di case K-Means, tapi belum untuk model supervised.
 
@@ -50,7 +50,7 @@ Di case K-Means kamu menemukan kelompok di data yang tidak berlabel. Hari ini ka
 Bagian A menjelaskan dari nol: apa itu garis regresi, bagaimana garis "terbaik" dicari, dan cara membaca setiap metrik. Contohnya memakai data slide kuliah (suhu ruangan vs jumlah barang cacat), jadi kamu bisa mencocokkannya dengan hitungan di kelas teori.
 
 **Ketik sendiri di Colab**
-Tombol Open in Colab membuka template berisi langkah-langkah kosong. Kode di modul ini tidak bisa disalin, karena tanganmu perlu terbiasa menulis `LinearRegression()`, `fit(...)`, dan `predict(...)` sendiri.
+Tombol Open in Colab membuka template berisi kerangka kode dengan bagian kosong `___`. Kode di modul ini tidak bisa disalin, karena tanganmu perlu terbiasa menulis `LinearRegression()`, `fit(...)`, dan `predict(...)` sendiri.
 
 **Tandai progresmu**
 Klik Tandai selesai di akhir tiap langkah. Progres tersimpan di browser kamu.
@@ -190,6 +190,10 @@ Dengan data suhu: n = 10, Σx = 220, Σy = 72, Σx² = 4.876, Σxy = 1.640, sehi
 
 Residual kesepuluh hari itu (dibulatkan): −0,31 · −2,20 · 0,36 · −1,09 · −1,20 · 1,47 · 0,91 · 0,24 · 0,69 · 1,13. Jumlahnya **0**, sesuai penjelasan di atas.
 
+**Coba sendiri.** Garis di bawah dimulai datar di ȳ = 7,2, yaitu tebakan "rata-rata saja". Seret bulatan di kedua ujungnya sampai total luas kotak oranye sekecil mungkin, lalu bandingkan dengan tombol **Pakai garis terbaik**. Perhatikan juga baris Σe: garis datar di ȳ pun punya Σe = 0, padahal jelas bukan garis terbaik. Itulah sebabnya least squares memakai Σe², bukan Σe.
+
+[[WIDGET: regresi-garis metrics=sse]]
+
 **Kapan garis lurus layak dipakai?** Regresi linier punya beberapa asumsi. Tiga yang paling penting:
 
 1. **Hubungannya memang lurus.** Pada nilai x tertentu, rata-rata y berubah mengikuti garis lurus. Ini dicek pertama kali lewat scatter plot, sebelum melatih model.
@@ -266,6 +270,10 @@ Untuk data suhu, menebak "7,2 cacat setiap hari" menghasilkan Σ(y − ȳ)² = 9
 | Mendekati 0 | Model tidak lebih baik dari menebak rata-rata. |
 | Negatif | Model **lebih buruk** dari menebak rata-rata. Bisa terjadi di data uji (A6). |
 
+**Coba sendiri.** Widget di bawah memakai data yang sama dan menghitung MAE, MSE, RMSE, dan R² untuk garismu. Garis yang dimulai datar di ȳ punya R² = 0. Seret garisnya sampai R² negatif, lalu tekan **Pakai garis terbaik**. Setelah itu centang **Hari 3 jadi outlier**, tekan lagi tombolnya, dan cocokkan angkanya dengan tabel outlier di atas (MAE 1,73, RMSE 2,72, MSE 7,40, R² 0,46). Kotak milik outlier langsung terlihat paling besar.
+
+[[WIDGET: regresi-garis metrics=all]]
+
 > [!WARN] **R² tinggi tidak membuktikan sebab-akibat.**
 > R² 0,87 berarti suhu dan jumlah cacat bergerak bersama, bukan bahwa suhu **menyebabkan** cacat. Bisa jadi ada faktor ketiga: hari panas mungkin juga hari yang lembap, atau hari gudang paling sibuk sehingga barang lebih sering dipindah. Untuk membuktikan sebab, perlu eksperimen (suhu diatur sengaja, faktor lain dijaga sama).
 
@@ -341,7 +349,7 @@ Sebuah model punya R² 0,95 di data latih tapi hanya 0,40 di data uji. Angka man
 
 ## Memprediksi lama penyelesaian tiket di Google Colab
 
-Sekarang kamu mengerjakan permintaan kepala helpdesk di cerita A1, memakai data 300 tiket yang sudah selesai. Ikuti langkahnya bersama-sama, dan ketik setiap kode sendiri di sel template.
+Sekarang kamu mengerjakan permintaan kepala helpdesk di cerita A1, memakai data 300 tiket yang sudah selesai. Ikuti langkahnya bersama-sama, dan lengkapi kode di setiap sel template.
 
 > [!INFO] **Angka di layarmu boleh sedikit berbeda.**
 > Angka di modul ini dihasilkan scikit-learn 1.9.1. Versi di Colab bisa berbeda, sehingga desimal terakhir bisa berbeda. Yang penting polanya sama.
@@ -349,7 +357,7 @@ Sekarang kamu mengerjakan permintaan kepala helpdesk di cerita A1, memakai data 
 ### Langkah 1 · Checkpoint: buka template dan simpan salinannya
 *±5 menit · Chips: Open in Colab, Save a copy in Drive*
 
-Template notebook berisi judul setiap langkah dan sel kosong bertanda `# TODO`. Kalau kamu lupa menyimpan salinannya, semua yang kamu ketik akan hilang saat tab ditutup.
+Template notebook berisi judul setiap langkah dan sel bertanda `# TODO` berisi kerangka kode. Ganti setiap `___` dengan kode dari modul. Kode grafik yang panjang sudah tertulis, jadi kamu cukup mengisi bagian pentingnya. Kalau kamu lupa menyimpan salinannya, semua yang kamu ketik akan hilang saat tab ditutup.
 
 [[CHECKLIST id=cek-awal]]
 - [ ] Klik tombol **Open in Colab**. Notebook "Praktik Regresi Linier · Tiket Helpdesk" terbuka.
@@ -769,6 +777,7 @@ Kalau semua tercentang, kamu sudah punya alur lengkap regresi linier, dari scatt
 | Bingung MSE jauh lebih besar dari MAE | Wajar. Satuan MSE adalah jam², jadi tidak bisa dibandingkan langsung dengan MAE. Bandingkan MAE dengan **RMSE**, atau bandingkan metrik yang sama antar model (A4). |
 | R² di data uji negatif | Model lebih buruk daripada menebak rata-rata saja. Biasanya karena data uji sangat sedikit, fiturnya salah, atau model dilatih dengan kolom yang keliru. Cek ulang `X` dan pembagian datanya. |
 | `ValueError: The feature names should match those that were passed during fit` | Nama atau urutan kolom `tiket_baru` berbeda dengan `X`. Samakan dengan `X.columns` (Langkah 9). |
+| `NameError: name '___' is not defined` atau `AttributeError: ... has no attribute '___'` | Masih ada `___` di sel itu yang belum diganti. Cari `___` di sel tersebut, ganti dengan kode dari modul, lalu jalankan ulang sel. |
 | `NameError: name 'evaluasi' is not defined` (atau `model_sederhana`, `X_uji`) | Sel sebelumnya belum dijalankan, atau runtime ter-reset. Jalankan ulang dari atas dengan **Runtime → Run all**. |
 | Semua yang diketik hilang setelah tab ditutup | Kamu mengetik di notebook asli dari GitHub, bukan salinan. Selalu **File → Save a copy in Drive** di awal (Langkah 1). |
 | Angka sedikit berbeda dari modul | Versi scikit-learn atau pandas berbeda. Selama `random_state=42` dipakai, polanya harus sama. |

@@ -5,6 +5,7 @@
 
 const LOADERS = {
   "kmeans-steps": () => import("../widgets/kmeans-steps.js"),
+  "regresi-garis": () => import("../widgets/regresi-garis.js"),
 };
 
 async function mountOne(el) {

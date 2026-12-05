@@ -9,6 +9,7 @@
     "preview": "astro preview",
     "test": "node --test \"tests/*.test.mjs\"",
     "fixture:kmeans": "uv run --no-project --python 3.12 --with scikit-learn --with pandas python scripts/buat_fixture_kmeans.py",
+    "fixture:regresi": "uv run --no-project --python 3.12 --with scikit-learn python scripts/buat_fixture_regresi.py",
     "data:csv": "node scripts/buat-csv-dataset.mjs",
     "content:regresi": "uv run --no-project python -X utf8 scripts/buat_content_regresi.py docs/modul-regresi.md src/modules/regresi/content.html"
   },

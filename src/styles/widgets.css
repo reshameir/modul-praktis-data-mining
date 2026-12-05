@@ -291,6 +291,35 @@
   .fig.narrow text.sm { font-size: 17px; }
 }
 
+/* ---------- Widget garis regresi (regresi-garis.js) ----------
+   SVG digambar dengan lebar piksel sebenarnya, jadi teks tidak mengecil di HP. */
+.rg-plot { padding: 10px 12px 4px; }
+.rg-plot svg { display: block; width: 100%; height: auto; font-family: var(--font); user-select: none; -webkit-user-select: none; }
+.rg-plot text { font-size: 13px; fill: var(--text); }
+.rg-plot text.mut { fill: var(--muted); }
+.rg-plot text.sm { font-size: 12px; }
+.rg-plot text.b { font-weight: 700; }
+.rg-plot .ax { stroke: var(--viz-axis); stroke-width: 1.5; fill: none; }
+.rg-plot .gr { stroke: var(--viz-grid); stroke-width: 1; fill: none; }
+.rg-plot .dash { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 6 5; fill: none; }
+.rg-plot .acc-ln { stroke: var(--accent); stroke-width: 2.8; fill: none; }
+.rg-plot .res { stroke: var(--series-1); stroke-width: 2; fill: none; }
+.rg-plot .sq { fill: color-mix(in srgb, var(--series-2) 18%, transparent); stroke: var(--series-2); stroke-width: 1.2; }
+.rg-plot .pt { stroke: var(--surface); stroke-width: 1.4; }
+.rg-plot .s1 { fill: var(--series-1); }
+.rg-plot .s2 { fill: var(--series-2); }
+.rg-plot .s3 { fill: var(--series-3); }
+.rg-plot .rg-bg { fill: transparent; cursor: crosshair; }
+.rg-plot .rg-extra { cursor: pointer; }
+.rg-handle { cursor: ns-resize; touch-action: none; outline: none; }
+.rg-hit { fill: transparent; }
+.rg-knob { fill: var(--accent); stroke: var(--surface); stroke-width: 2.5; }
+.rg-handle:hover .rg-knob,
+.rg-handle.on .rg-knob { r: 10; }
+.rg-handle:focus-visible .rg-knob { stroke: var(--text); stroke-width: 2.5; }
+.rg-btns { grid-column: span 2; flex-direction: row; flex-wrap: wrap; gap: 8px; align-self: end; }
+.rg-msg { min-height: 1.5em; }
+
 /* ---------- Tombol Open in Colab ---------- */
 .colab-btn {
   display: inline-flex;

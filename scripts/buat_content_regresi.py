@@ -228,6 +228,12 @@ while i < len(lines):
         out += [f'    <li><label><input type="checkbox" id="{pre}-{n + 1}"><span>{inline(c)}</span></label></li>' for n, c in enumerate(items)]
         out.append("  </ul>")
         continue
+    m = re.match(r"\[\[WIDGET: ([\w-]+)((?: [\w-]+=[\w-]+)*)\]\]$", s)
+    if m:
+        flush_para()
+        attrs = "".join(f' data-{k}="{v}"' for k, v in re.findall(r"([\w-]+)=([\w-]+)", m.group(2)))
+        out.append(f'  <div data-widget="{m.group(1)}"{attrs}></div>')
+        i += 1; continue
     m = re.match(r"\[\[VISUAL: ([\w-]+) — ", s)
     if m:
         flush_para()

@@ -17,7 +17,7 @@
 
   <div class="howto">
     <div><b>Pahami dulu garisnya, baru ke kode</b>Bagian A menjelaskan dari nol: apa itu garis regresi, bagaimana garis "terbaik" dicari, dan cara membaca setiap metrik. Contohnya memakai data slide kuliah (suhu ruangan vs jumlah barang cacat), jadi kamu bisa mencocokkannya dengan hitungan di kelas teori.</div>
-    <div><b>Ketik sendiri di Colab</b>Tombol <span class="tag-demo">Open in Colab</span> membuka template berisi langkah-langkah kosong. Kode berlabel <span class="tag-demo">Ketik sendiri</span> tidak bisa disalin, karena tanganmu perlu terbiasa menulis <code>LinearRegression()</code>, <code>fit(...)</code>, dan <code>predict(...)</code> sendiri.</div>
+    <div><b>Ketik sendiri di Colab</b>Tombol <span class="tag-demo">Open in Colab</span> membuka template berisi kerangka kode dengan bagian kosong <code>___</code>. Kode berlabel <span class="tag-demo">Ketik sendiri</span> tidak bisa disalin, karena tanganmu perlu terbiasa menulis <code>LinearRegression()</code>, <code>fit(...)</code>, dan <code>predict(...)</code> sendiri.</div>
     <div><b>Tandai progresmu</b>Klik <span class="tag-demo">Tandai selesai</span> di akhir tiap langkah. Progres tersimpan di browser kamu.</div>
   </div>
 
@@ -201,6 +201,8 @@ a = ȳ − b·x̄
     </table>
   </div>
   <p>Residual kesepuluh hari itu (dibulatkan): −0,31 · −2,20 · 0,36 · −1,09 · −1,20 · 1,47 · 0,91 · 0,24 · 0,69 · 1,13. Jumlahnya <b>0</b>, sesuai penjelasan di atas.</p>
+  <p><b>Coba sendiri.</b> Garis di bawah dimulai datar di ȳ = 7,2, yaitu tebakan "rata-rata saja". Seret bulatan di kedua ujungnya sampai total luas kotak oranye sekecil mungkin, lalu bandingkan dengan tombol <b>Pakai garis terbaik</b>. Perhatikan juga baris Σe: garis datar di ȳ pun punya Σe = 0, padahal jelas bukan garis terbaik. Itulah sebabnya least squares memakai Σe², bukan Σe.</p>
+  <div data-widget="regresi-garis" data-metrics="sse"></div>
   <p><b>Kapan garis lurus layak dipakai?</b> Regresi linier punya beberapa asumsi. Tiga yang paling penting:</p>
   <ol class="steps-list">
     <li><b>Hubungannya memang lurus.</b> Pada nilai x tertentu, rata-rata y berubah mengikuti garis lurus. Ini dicek pertama kali lewat scatter plot, sebelum melatih model.</li>
@@ -304,6 +306,8 @@ R² = 1 − Σ(y − ŷ)² / Σ(y − ȳ)²
       </tbody>
     </table>
   </div>
+  <p><b>Coba sendiri.</b> Widget di bawah memakai data yang sama dan menghitung MAE, MSE, RMSE, dan R² untuk garismu. Garis yang dimulai datar di ȳ punya R² = 0. Seret garisnya sampai R² negatif, lalu tekan <b>Pakai garis terbaik</b>. Setelah itu centang <b>Hari 3 jadi outlier</b>, tekan lagi tombolnya, dan cocokkan angkanya dengan tabel outlier di atas (MAE 1,73, RMSE 2,72, MSE 7,40, R² 0,46). Kotak milik outlier langsung terlihat paling besar.</p>
+  <div data-widget="regresi-garis" data-metrics="all"></div>
   <div class="callout warn">
     <span class="callout-label">R² tinggi tidak membuktikan sebab-akibat</span>
     <p>R² 0,87 berarti suhu dan jumlah cacat bergerak bersama, bukan bahwa suhu <b>menyebabkan</b> cacat. Bisa jadi ada faktor ketiga: hari panas mungkin juga hari yang lembap, atau hari gudang paling sibuk sehingga barang lebih sering dipindah. Untuk membuktikan sebab, perlu eksperimen (suhu diatur sengaja, faktor lain dijaga sama).</p>
@@ -414,7 +418,7 @@ Durasi = 7 + 0,5·Antrean − 0,7·Teknisi
 <div class="part" id="bagian-b">
   <div class="part-label">Bagian B · ±65 menit · 10 langkah</div>
   <h2>Memprediksi lama penyelesaian tiket di Google Colab</h2>
-  <p>Sekarang kamu mengerjakan permintaan kepala helpdesk di cerita A1, memakai data 300 tiket yang sudah selesai. Ikuti langkahnya bersama-sama, dan ketik setiap kode sendiri di sel template.</p>
+  <p>Sekarang kamu mengerjakan permintaan kepala helpdesk di cerita A1, memakai data 300 tiket yang sudah selesai. Ikuti langkahnya bersama-sama, dan lengkapi kode di setiap sel template.</p>
 </div>
 
   <div class="callout">
@@ -430,7 +434,7 @@ Durasi = 7 + 0,5·Antrean − 0,7·Teknisi
       <div class="chips"><span class="chip">±5 menit</span><span class="chip">Open in Colab</span><span class="chip">Save a copy in Drive</span></div>
     </div>
   </div>
-  <p>Template notebook berisi judul setiap langkah dan sel kosong bertanda <code># TODO</code>. Kalau kamu lupa menyimpan salinannya, semua yang kamu ketik akan hilang saat tab ditutup.</p>
+  <p>Template notebook berisi judul setiap langkah dan sel bertanda <code># TODO</code> berisi kerangka kode. Ganti setiap <code>___</code> dengan kode dari modul. Kode grafik yang panjang sudah tertulis, jadi kamu cukup mengisi bagian pentingnya. Kalau kamu lupa menyimpan salinannya, semua yang kamu ketik akan hilang saat tab ditutup.</p>
   <div class="colab-row">
     <a class="colab-btn" href="https://colab.research.google.com/github/reshameir/modul-praktis-data-mining/blob/main/notebooks/regresi-praktik.ipynb" target="_blank" rel="noopener">▶ Open in Colab</a>
     <small>Terbuka di tab baru. Butuh login akun Google.</small>
@@ -994,6 +998,7 @@ tiket_baru
         <tr><td>Bingung MSE jauh lebih besar dari MAE</td><td>Wajar. Satuan MSE adalah jam², jadi tidak bisa dibandingkan langsung dengan MAE. Bandingkan MAE dengan <b>RMSE</b>, atau bandingkan metrik yang sama antar model (A4).</td></tr>
         <tr><td>R² di data uji negatif</td><td>Model lebih buruk daripada menebak rata-rata saja. Biasanya karena data uji sangat sedikit, fiturnya salah, atau model dilatih dengan kolom yang keliru. Cek ulang <code>X</code> dan pembagian datanya.</td></tr>
         <tr><td><code>ValueError: The feature names should match those that were passed during fit</code></td><td>Nama atau urutan kolom <code>tiket_baru</code> berbeda dengan <code>X</code>. Samakan dengan <code>X.columns</code> (Langkah 9).</td></tr>
+        <tr><td><code>NameError: name '___' is not defined</code> atau <code>AttributeError: ... has no attribute '___'</code></td><td>Masih ada <code>___</code> di sel itu yang belum diganti. Cari <code>___</code> di sel tersebut, ganti dengan kode dari modul, lalu jalankan ulang sel.</td></tr>
         <tr><td><code>NameError: name 'evaluasi' is not defined</code> (atau <code>model_sederhana</code>, <code>X_uji</code>)</td><td>Sel sebelumnya belum dijalankan, atau runtime ter-reset. Jalankan ulang dari atas dengan <b>Runtime → Run all</b>.</td></tr>
         <tr><td>Semua yang diketik hilang setelah tab ditutup</td><td>Kamu mengetik di notebook asli dari GitHub, bukan salinan. Selalu <b>File → Save a copy in Drive</b> di awal (Langkah 1).</td></tr>
         <tr><td>Angka sedikit berbeda dari modul</td><td>Versi scikit-learn atau pandas berbeda. Selama <code>random_state=42</code> dipakai, polanya harus sama.</td></tr>
